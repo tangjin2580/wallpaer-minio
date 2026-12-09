@@ -41,11 +41,36 @@
   [id] { scroll-margin-top: 24px; }
   button { font: inherit; color: inherit; }
 
-  /* ================= 光场画布 ================= */
-  #gl { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; cursor: grab; display: block; }
-  body.drag #gl, body.drag { cursor: grabbing; }
+  /* ================= 背景：图库壁纸 + 高斯模糊 =================
+     五屏各挂一张真实壁纸叠成一层，滚动时下层保持不透明、上层淡入。
+     inset 取负值是为了把模糊后发虚的边缘推到视口外，不然四周会透底色。 */
+  .bgstack {
+    position: fixed; inset: 0; z-index: 0; overflow: hidden;
+    pointer-events: none; opacity: 0; transition: opacity .55s ease;
+  }
+  .bgstack.on { opacity: 1; }
+  /* 视差层要留出余量：既给平移（±16px），也要盖住模糊后发虚的边缘。
+     blur 上限 48px，三倍半径约 144px，160px 够用。 */
+  .bgstack .bgmove { position: absolute; inset: -160px; will-change: transform; }
+  .bgstack .bgly {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; opacity: 0;
+    /* 四个参数都由「背景外观」面板驱动，默认值写在 var() 兜底里。
+       saturate / sepia 是为了把随机抽到的灰调、暗调壁纸拉回暖纸色域。 */
+    filter: blur(var(--bg-blur, 30px)) saturate(var(--bg-sat, 126%))
+            brightness(1.05) sepia(var(--bg-paper, .08));
+    will-change: opacity;
+  }
+  /* 白纱：模糊后的壁纸深浅不定，没有这层深色标题会飘在暗部上读不出来。
+     渐变本身写满不透明，整体强度交给 opacity —— 这样调强度不用重算渐变。 */
+  .bgstack::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(120% 100% at 50% 38%,
+      rgba(253,247,238,.72) 0%, rgba(252,246,236,.86) 58%, rgba(251,244,234,.98) 100%);
+    opacity: var(--scrim, .64);
+  }
   body.no-gl { background: linear-gradient(160deg, #fdf3e6, #eef0fb 55%, #fbeef1); }
-  body.no-gl #gl { display: none; }
+  body.no-gl .bgstack { display: none; }
 
   /* ================= 叙事段落 ================= */
   section.hero-sec {
@@ -81,10 +106,6 @@
   .btn-line:hover { background: var(--ink); color: var(--bg); text-decoration: none; }
   .btn-line small { font-size: .8rem; opacity: .6; }
 
-  /* 花瓣 */
-  .fw { position: absolute; pointer-events: none; z-index: 1; }
-  .fw svg { width: 100%; height: auto; overflow: visible; display: block; will-change: transform, filter; }
-  .fw .pt { pointer-events: auto; cursor: pointer; }
   #bf {
     position: fixed; left: 0; top: 0; width: 84px; height: 84px; z-index: 3;
     pointer-events: none; will-change: transform; opacity: .92;
@@ -329,6 +350,221 @@
     #bf { display: none; }
   }
 
+  /* ================= 背景外观设置（右侧抽屉） =================
+     触发器仍是左下角齿轮，和右下角回顶浮标同尺寸同光晕，凑成一对工具按钮。
+     面板改为贴右滑出的全高抽屉：不再压住首屏正文，手机上也能看清滑块。
+     参数依旧全部写成 CSS 变量，拖动即生效。 */
+  .tune {
+    position: fixed;
+    left: clamp(16px, 3vw, 34px);
+    bottom: calc(clamp(16px, 3vw, 34px) + env(safe-area-inset-bottom, 0px));
+    z-index: 42;   /* 压在遮罩(40)和抽屉(41)之上：抽屉开着时齿轮仍可点，一点就收 */
+  }
+  .tune-btn {
+    width: 50px; height: 50px; border: 0; border-radius: 50%;
+    display: grid; place-items: center;
+    background-color: rgb(20, 20, 20); color: #fff;
+    box-shadow: 0 0 0 4px rgba(180, 160, 255, .253);
+    cursor: pointer;
+    transition: background-color .3s, color .3s, transform .35s;
+  }
+  .tune-btn:hover { background-color: rgb(52, 44, 66); }
+  .tune-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 5px; }
+  .tune-btn svg { width: 19px; height: 19px; transition: transform .55s cubic-bezier(.2,.9,.2,1); }
+  .tune-btn[aria-expanded="true"] { background-color: rgb(181, 160, 255); color: #1c1526; }
+  .tune-btn[aria-expanded="true"] svg { transform: rotate(135deg); }
+
+  /* 模态期间锁滚动。不用 scrollbar-gutter：它会缩掉初始包含块，
+     抽屉就贴不到物理右边缘；改由脚本补 body 的 padding-right。 */
+  html.tune-lock { overflow: hidden; }
+
+  /* 遮罩：只负责压暗背景和接住点击，点它就关 */
+  .tune-veil {
+    position: fixed; inset: 0; z-index: 40;
+    background: rgba(26, 19, 28, .32);
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+    opacity: 0; pointer-events: none;
+    transition: opacity .3s ease;
+  }
+  .tune-veil.is-open { opacity: 1; pointer-events: auto; }
+
+  /* 抽屉本体：贴右滑出，高度跟着内容走（撑满全高会剩一大片空），
+     上下留 40px 让壁纸透出来一点。左侧圆角 + 纸色半透。 */
+  .tune-drawer {
+    position: fixed; z-index: 41;
+    top: 50%; right: 0;
+    width: min(342px, 86vw);
+    max-height: calc(100vh - 80px);
+    max-height: calc(100dvh - 80px);
+    display: flex; flex-direction: column;
+    padding-top: 20px;
+    background: rgba(252, 247, 239, .96);
+    -webkit-backdrop-filter: blur(26px) saturate(1.2);
+    backdrop-filter: blur(26px) saturate(1.2);
+    border-left: 1px solid var(--line);
+    border-radius: 22px 0 0 22px;
+    box-shadow: -24px 0 60px rgba(50, 34, 40, .22);
+    transform: translate(103%, -50%);
+    visibility: hidden;   /* 藏起来时顺带断开可聚焦性 */
+    transition: transform .36s cubic-bezier(.22,.9,.24,1), visibility 0s .36s;
+  }
+  .tune-drawer.is-open {
+    transform: translate(0, -50%); visibility: visible;
+    transition: transform .36s cubic-bezier(.22,.9,.24,1), visibility 0s;
+  }
+
+  /* 滑入时头/身/尾错开 50ms 淡入，比整块硬推有层次 */
+  .td-hd, .td-body, .td-ft {
+    opacity: 0; transform: translateX(12px);
+    transition: opacity .24s ease, transform .24s ease;
+  }
+  .tune-drawer.is-open .td-hd,
+  .tune-drawer.is-open .td-body,
+  .tune-drawer.is-open .td-ft { opacity: 1; transform: none; }
+  .tune-drawer.is-open .td-body { transition-delay: .05s; }
+  .tune-drawer.is-open .td-ft   { transition-delay: .1s; }
+
+  .td-hd {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 14px;
+    padding: 0 18px 15px 22px;
+    border-bottom: 1px solid var(--line);
+  }
+  .td-body {
+    flex: 0 1 auto; min-height: 0;
+    overflow-y: auto; overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 18px 22px 18px;
+  }
+
+  /* 预设：四个字的组合，省得每次自己推滑块 */
+  .td-presets {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+    margin-bottom: 6px;
+  }
+  .td-p {
+    padding: 9px 2px; border-radius: 10px; cursor: pointer;
+    border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+    background: transparent; font-size: 12px;
+    color: color-mix(in srgb, var(--ink) 72%, transparent);
+    transition: background-color .2s, border-color .2s, color .2s;
+  }
+  .td-p:hover {
+    border-color: color-mix(in srgb, var(--ink) 42%, transparent);
+    color: var(--ink);
+  }
+  .td-p[aria-pressed="true"] {
+    background: var(--ink); border-color: var(--ink); color: #fdf8f0;
+  }
+  .td-p:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .td-ft {
+    display: flex; flex-direction: column; gap: 11px;
+    padding: 14px 22px 16px;
+    border-top: 1px solid var(--line);
+  }
+  .td-x {
+    flex: none; width: 32px; height: 32px; border-radius: 50%;
+    display: grid; place-items: center; cursor: pointer;
+    border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+    background: transparent;
+    color: color-mix(in srgb, var(--ink) 60%, transparent);
+    transition: background-color .2s, border-color .2s, color .2s;
+  }
+  .td-x:hover {
+    background: color-mix(in srgb, var(--ink) 7%, transparent);
+    border-color: color-mix(in srgb, var(--ink) 30%, transparent);
+    color: var(--ink);
+  }
+  .td-x:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  .td-x svg { width: 14px; height: 14px; }
+
+  .tune-hd b {
+    display: block;
+    font-family: var(--serif); font-size: 1.2rem; font-weight: 600; letter-spacing: .01em;
+  }
+  .tune-hd span {
+    display: block; margin-top: 3px;
+    font-size: 11.5px; color: color-mix(in srgb, var(--ink) 46%, transparent);
+  }
+  .tune-reset {
+    width: 100%; padding: 10px;
+    border-radius: 99px; cursor: pointer;
+    border: 1px solid color-mix(in srgb, var(--ink) 24%, transparent);
+    background: transparent; color: var(--ink); font-size: 12.5px;
+    letter-spacing: .02em;
+    transition: background-color .2s, border-color .2s;
+  }
+  .tune-reset:hover {
+    background: color-mix(in srgb, var(--ink) 6%, transparent);
+    border-color: color-mix(in srgb, var(--ink) 55%, transparent);
+  }
+  .tune-reset:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+  .tune-row {
+    display: flex; align-items: baseline; justify-content: space-between;
+    margin: 22px 0 5px;
+  }
+  .tune-row label { font-size: 12.5px; color: color-mix(in srgb, var(--ink) 78%, transparent); }
+  .tune-row output {
+    font-size: 11.5px; color: color-mix(in srgb, var(--ink) 52%, transparent);
+    font-variant-numeric: tabular-nums; letter-spacing: .02em;
+  }
+
+  .tune-rng {
+    -webkit-appearance: none; appearance: none;
+    display: block; width: 100%; height: 20px;
+    background: transparent; cursor: pointer;
+  }
+  /* 轨道用渐变画进度：webkit 没有 ::-moz-range-progress 那种能力 */
+  .tune-rng::-webkit-slider-runnable-track {
+    height: 3px; border-radius: 99px;
+    background: linear-gradient(to right,
+      var(--ink) 0 var(--p, 50%), rgba(43,34,51,.15) var(--p, 50%) 100%);
+  }
+  .tune-rng::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 14px; height: 14px; margin-top: -5.5px; border-radius: 50%;
+    background: #fff; border: 1.7px solid var(--ink);
+    box-shadow: 0 1px 4px rgba(43,34,51,.22);
+    transition: transform .18s;
+  }
+  .tune-rng:active::-webkit-slider-thumb { transform: scale(1.14); }
+  .tune-rng::-moz-range-track { height: 3px; border-radius: 99px; background: rgba(43,34,51,.15); }
+  .tune-rng::-moz-range-progress { height: 3px; border-radius: 99px; background: var(--ink); }
+  .tune-rng::-moz-range-thumb {
+    width: 14px; height: 14px; border-radius: 50%; background: #fff;
+    border: 1.7px solid var(--ink); box-shadow: 0 1px 4px rgba(43,34,51,.22);
+  }
+  .tune-rng:focus-visible { outline: 2px solid var(--ink); outline-offset: 6px; border-radius: 99px; }
+
+  .tune-tip {
+    margin: 0; font-size: 11.5px; line-height: 1.55;
+    color: color-mix(in srgb, var(--ink) 46%, transparent);
+  }
+  /* 手指比鼠标粗，触控区给到 26px、滑块放大到 16px */
+  @media (max-width: 820px) {
+    .tune-rng { height: 26px; }
+    .tune-rng::-webkit-slider-thumb { width: 16px; height: 16px; margin-top: -6.5px; }
+    .tune-row { margin: 20px 0 3px; }
+    .tune-drawer { width: min(342px, 88vw); border-radius: 18px 0 0 18px; max-height: calc(100vh - 56px); max-height: calc(100dvh - 56px); }
+    .td-hd { padding: 0 16px 14px 20px; }
+    .td-body { padding: 16px 20px 16px; }
+    .td-ft { padding: 13px 20px 14px; }
+  }
+  /* 窗口太矮时别居中悬着了：退回贴边全高，把上下那 80px 空隙还给内容 */
+  @media (max-height: 620px) {
+    .tune-drawer {
+      top: 0; bottom: 0; max-height: none;
+      border-radius: 0;
+      transform: translate(103%, 0);
+    }
+    .tune-drawer.is-open { transform: none; }
+  }
+  /* 关掉动效时抽屉直接就位，别留半截滑动 */
+  @media (prefers-reduced-motion: reduce) {
+    .tune-drawer, .td-hd, .td-body, .td-ft, .tune-veil { transition: none; }
+  }
+
   /* ================= 回到顶部浮标 =================
      From Uiverse.io by waliddu001 - https://uiverse.io/waliddu001/orange-panther-33
      MIT License, Copyright (c) vinodjangid07 (Vinod Jangid), waliddu001
@@ -536,15 +772,13 @@
   </ul>
 </nav>
 
-<canvas id="gl"></canvas>
-
 <svg id="bf" viewBox="-100 -100 200 200" aria-hidden="true"><g id="bfg" fill="#6f86e0">
 <g id="wl"><path d="M0 -4C-40 -70 -115 -50 -92 5C-80 40 -30 30 0 -4Z"/><path d="M0 4C-30 15 -75 60 -45 90C-18 105 0 50 0 4Z"/></g>
 <g id="wr"><path d="M0 -4C40 -70 115 -50 92 5C80 40 30 30 0 -4Z"/><path d="M0 4C30 15 75 60 45 90C18 105 0 50 0 4Z"/></g>
 <ellipse rx="5" ry="42" cy="2"/></g></svg>
 
 <nav class="dots" id="dots" aria-label="Sections"></nav>
-<div id="hint">scroll to drift · drag to hold the light · click to turn it</div>
+<div id="hint">scroll to drift · move for parallax</div>
 
 <!-- ================= 1 ================= -->
 <section class="hero-sec" id="s1">
@@ -553,7 +787,7 @@
     <p>总能找到让你眼前一亮的那一张。整库 <b id="statTotal">七千多</b> 张，横竖屏自适应、按相册随机、无外网依赖 —— 背景这层光，就是从图库里随手抽的一张。</p>
     <div class="cta">
       <a class="btn-line" href="#api">看 API 示例 <small>↓</small></a>
-      <button class="btn-line" id="turn">换一组光</button>
+      <button class="btn-line" id="turn">换一组壁纸</button>
     </div>
   </div>
 </section>
@@ -1390,341 +1624,88 @@ loadPreview();
 })();
 
 /* ============================================================
-   大屏光场：背景直接取图库壁纸，色板由图片主色推导
+   背景：直接铺图库壁纸，靠高斯模糊把它压成一层「画的底」
    ============================================================ */
-(function lightField() {
-  const cv = $('gl');
-  const gl = cv.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'high-performance' });
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+(function backdrop() {
   const secs = Array.from(document.querySelectorAll('section.hero-sec'));
   const N = secs.length;
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  if (!gl) { document.body.classList.add('no-gl'); window.dispatchEvent(new Event('heroready')); return; }
-
-  /* ---------- shader ---------- */
-  const VS = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
-  const FS = `
-precision highp float;
-uniform vec2 R;
-uniform float T, hue, split, pmix;
-uniform sampler2D PA, PB;
-uniform vec3 bg, c[5], b[5], m, k;
-
-vec3 baseCol(vec2 p){
-  vec2 uv = vec2(p.x * (R.y / R.x) + .5, .5 - p.y);
-  vec3 ph = mix(texture2D(PA, uv, 4.2).rgb, texture2D(PB, uv, 4.2).rgb, pmix);
-  return mix(bg, ph, .29);
-}
-vec3 blobs(vec2 p){
-  vec3 col = baseCol(p);
-  for (int i = 0; i < 5; i++){
-    float d = length(p - b[i].xy) / b[i].z;
-    col = mix(col, c[i], exp(-d * d * 1.2) * .69);
-  }
-  return col;
-}
-vec3 hr(vec3 c, float a){
-  vec3 u = vec3(.57735);
-  return c * cos(a) + cross(u, c) * sin(a) + u * dot(u, c) * (1. - cos(a));
-}
-void main(){
-  vec2 p = (gl_FragCoord.xy - .5 * R) / R.y;
-  vec2 dk = p - k.xy; float dd = length(dk);
-  vec2 q = p + normalize(dk + 1e-5) * sin(dd * 40. - k.z * 7.) * .014 * exp(-k.z * 1.5) * exp(-dd * 2.);
-  vec2 dm = q - m.xy; float dl = length(dm); vec2 dir = normalize(dm + 1e-5);
-  float s = split * (.35 + exp(-dl * dl * 6.) * 1.4);
-  vec3 col = vec3(blobs(q + dir * s).r, blobs(q).g, blobs(q - dir * s).b);
-  col += vec3(1., .85, .6) * exp(-dl * dl * 40.) * m.z * .28;
-  col = hr(col, hue);
-  col *= vec3(1.035, 1., .955);          /* 色温回暖：抵消图库取色偏冷偏灰 */
-  col = mix(col, vec3(1., .955, .895), .15);
-  float n = fract(sin(dot(gl_FragCoord.xy + floor(T * 10.), vec2(12.9898, 78.233))) * 43758.5453);
-  col += (n - .5) * .07;
-  gl_FragColor = vec4(col, 1.);
-}`;
-
-  function compile(type, src) {
-    const o = gl.createShader(type);
-    gl.shaderSource(o, src); gl.compileShader(o);
-    if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o));
-    return o;
-  }
-  let pr;
-  try {
-    pr = gl.createProgram();
-    gl.attachShader(pr, compile(gl.VERTEX_SHADER, VS));
-    gl.attachShader(pr, compile(gl.FRAGMENT_SHADER, FS));
-    gl.linkProgram(pr);
-    gl.useProgram(pr);
-  } catch (e) {
-    document.body.classList.add('no-gl'); return;
-  }
-
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  const aLoc = gl.getAttribLocation(pr, 'a');
-  gl.enableVertexAttribArray(aLoc);
-  gl.vertexAttribPointer(aLoc, 2, gl.FLOAT, false, 0, 0);
-
-  const U = {};
-  ['R', 'T', 'hue', 'split', 'pmix', 'bg', 'c[0]', 'b[0]', 'm', 'k', 'PA', 'PB']
-    .forEach(n => { U[n] = gl.getUniformLocation(pr, n); });
-
-  /* ---------- 画布尺寸 ---------- */
-  let W = 0, H = 0, dpr = 1;
-  function size() {
-    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    W = window.innerWidth; H = window.innerHeight;
-    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    gl.viewport(0, 0, cv.width, cv.height);
-  }
-  size();
-  window.addEventListener('resize', size);
-
-  /* ---------- 颜色工具 ---------- */
   const cl = (v, a, b) => Math.max(a, Math.min(b, v));
-  const lr = (a, b, f) => a + (b - a) * f;
 
-  function rgb2hsl(r, g, b) {
-    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
-    let h = 0;
-    if (d) {
-      if (mx === r) h = ((g - b) / d) % 6;
-      else if (mx === g) h = (b - r) / d + 2;
-      else h = (r - g) / d + 4;
-      h /= 6; if (h < 0) h += 1;
-    }
-    const l = (mx + mn) / 2;
-    const s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
-    return [h, s, l];
-  }
-  function hsl2rgb(h, s, l) {
-    const c = (1 - Math.abs(2 * l - 1)) * s;
-    const x = c * (1 - Math.abs(((h * 6) % 2) - 1));
-    const m0 = l - c / 2;
-    let r = 0, g = 0, b = 0;
-    const seg = Math.floor(h * 6) % 6;
-    if (seg === 0) { r = c; g = x; }
-    else if (seg === 1) { r = x; g = c; }
-    else if (seg === 2) { g = c; b = x; }
-    else if (seg === 3) { g = x; b = c; }
-    else if (seg === 4) { r = x; b = c; }
-    else { r = c; b = x; }
-    return [r + m0, g + m0, b + m0];
-  }
-
-  /* 简易 k-means：拿到一张图里最主的几个色 */
-  function dominant(px, k, iters) {
-    const cent = [];
-    for (let i = 0; i < k; i++) cent.push(px[Math.floor(i * px.length / k)].slice());
-    const asg = new Array(px.length).fill(0);
-    for (let it = 0; it < iters; it++) {
-      for (let i = 0; i < px.length; i++) {
-        let best = 0, bd = 1e9;
-        for (let j = 0; j < k; j++) {
-          const dr = px[i][0] - cent[j][0], dg = px[i][1] - cent[j][1], db = px[i][2] - cent[j][2];
-          const d = dr * dr + dg * dg + db * db;
-          if (d < bd) { bd = d; best = j; }
-        }
-        asg[i] = best;
-      }
-      const sum = Array.from({ length: k }, () => [0, 0, 0, 0]);
-      for (let i = 0; i < px.length; i++) {
-        const a = asg[i];
-        sum[a][0] += px[i][0]; sum[a][1] += px[i][1]; sum[a][2] += px[i][2]; sum[a][3]++;
-      }
-      for (let j = 0; j < k; j++) {
-        if (sum[j][3]) cent[j] = [sum[j][0] / sum[j][3], sum[j][1] / sum[j][3], sum[j][2] / sum[j][3]];
-      }
-    }
-    const cnt = new Array(k).fill(0);
-    asg.forEach(a => cnt[a]++);
-    return cent.map((c, i) => ({ c, n: cnt[i] })).sort((x, y) => y.n - x.n);
-  }
-
-  const FALLBACK = ['#7b8fe6', '#ff9a62', '#ffb3c1', '#c7b8f0', '#ffd2b0'];
-
-  function palette(img) {
-    const S = 44;
-    const c = document.createElement('canvas');
-    c.width = c.height = S;
-    const g = c.getContext('2d', { willReadFrequently: true });
-    const sc = Math.max(S / img.width, S / img.height);
-    const w = img.width * sc, h = img.height * sc;
-    g.drawImage(img, (S - w) / 2, (S - h) / 2, w, h);
-    const d = g.getImageData(0, 0, S, S).data;
-
-    const px = [];
-    let ar = 0, ag = 0, ab = 0;
-    for (let i = 0; i < d.length; i += 4) {
-      const r = d[i] / 255, gg = d[i + 1] / 255, b = d[i + 2] / 255;
-      px.push([r, gg, b]);
-      ar += r; ag += gg; ab += b;
-    }
-    const n = px.length;
-    ar /= n; ag /= n; ab /= n;
-
-    const [bh, bs] = rgb2hsl(ar, ag, ab);
-    // 灰图也要有一层暖纸色，否则整屏发灰
-    let bhh = bh, bss = cl(bs * 1.2 + .18, .28, .58);
-    if (bss < .22) { bhh = .085; bss = .32; }   // 近灰图：兜底暖奶油底色
-    const bg = hsl2rgb(bhh, bss, .945);
-
-    const tops = dominant(px, 6, 5).filter(o => o.n > n * 0.02).slice(0, 5);
-
-    const cols = [];
-    for (let i = 0; i < 5; i++) {
-      if (!tops[i]) { cols.push(FALLBACK[i]); continue; }
-      let [h, s, l] = rgb2hsl(...tops[i].c);
-      // 同一张图里取出的色往往同相，稍微推开色相，光斑才有层次
-      if (s < .07) { h = (h + i * .12) % 1; s = .5; }
-      s = cl(s * 1.45 + .22, .46, .92);
-      h = (h + i * .042) % 1;
-      l = .64 + (i % 2 ? .05 : 0);
-      const [r, g2, b2] = hsl2rgb(h, s, l);
-      cols.push('#' + [r, g2, b2].map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join(''));
-    }
-    return { bg: [bg[0], bg[1], bg[2]], cols };
-  }
-
-  /* ---------- 场景 ---------- */
-  const POS = [
-    [[-.20, -.05, .27], [.20, .20, .20], [.04, -.26, .20], [.32, -.12, .17], [-.30, .26, .20]],
-    [[.06, .00, .24], [-.38, -.12, .27], [.00, -.14, .28], [.22, .12, .16], [-.15, .22, .14]],
-    [[.00, .27, .30], [.00, -.27, .30], [.00, .00, .09], [.30, .12, .13], [-.30, -.14, .13]],
-    [[-.08, .00, .27], [.12, .04, .24], [.06, .13, .15], [.24, -.10, .19], [-.22, -.16, .14]],
-    [[-.25, .10, .22], [.25, -.10, .24], [.00, .25, .17], [.10, -.28, .19], [-.05, .00, .15]]
-  ];
-  const ANCH = [.022, .092, .138, .502, .782];   /* 粉 / 橙 / 黄 / 青 / 紫 */
-  const hex2rgb = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16) / 255);
-
-  const SC = [];
-  let items = [];
+  let W = window.innerWidth, H = window.innerHeight;
   let heroEnd = 1;
+  let API_TOP = 1e9;
 
-  function loadImg(src) {
-    return new Promise((res, rej) => {
-      const im = new Image();
-      im.onload = () => res(im);
-      im.onerror = rej;
-      im.src = src;
+  window.addEventListener('resize', () => {
+    W = window.innerWidth; H = window.innerHeight;
+  }, { passive: true });
+
+  async function fetchList() {
+    const q = new URLSearchParams({
+      mode: 'chevereto', action: 'list', format: 'json',
+      per_page: '12', sort: 'random', seed: String(Math.floor(Math.random() * 999999) + 1),
     });
+    const r = await fetch(`${API}?${q}`, { cache: 'no-store' });
+    return r.json();
   }
 
-  function mkTex() {
-    const t = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    return t;
-  }
-  const texA = mkTex(), texB = mkTex();
-  let curA = -1, curB = -1;
-  const uploadCv = document.createElement('canvas');
-  uploadCv.width = uploadCv.height = 512;
-  const upCtx = uploadCv.getContext('2d');
+  /* ---------- 背景层 ----------
+     五屏各挂一张真实壁纸。不用 WebGL 是因为这里要的就是「图本身」，
+     CSS 的 object-fit:cover + filter:blur 语义最直接，也不用自己处理 uv。 */
+  const stack = document.createElement('div');
+  stack.className = 'bgstack';
+  // 单独一层承载视差：直接平移 stack 会把它的边界带进视口，露底色
+  const mover = document.createElement('div');
+  mover.className = 'bgmove';
+  stack.appendChild(mover);
+  document.body.insertBefore(stack, document.body.firstChild);
 
-  function upload(tex, img) {
-    const S = 512;
-    const sc = Math.max(S / img.width, S / img.height);
-    const w = img.width * sc, h = img.height * sc;
-    upCtx.clearRect(0, 0, S, S);
-    upCtx.drawImage(img, (S - w) / 2, (S - h) / 2, w, h);
-    gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, uploadCv);
-    gl.generateMipmap(gl.TEXTURE_2D);
-  }
+  // { el, w } —— w 是上一帧写进去的透明度，用来跳过没变化的帧
+  const LAYERS = [];
 
-  async function buildScenes(list) {
-    const picks = list.slice(0, 5);
-    const PALS = [], IMGS = [];
-    for (const it of picks) {
-      try {
-        const img = await loadImg(it.md);
-        IMGS.push(img);
-        PALS.push(palette(img));
-      } catch (e) { /* 单张失败就跳过 */ }
+  /* 滚动时只让「下一层」淡入，当前层始终保持 1：
+     两层都做半透明会在中段把底色透出来，整屏发灰。 */
+  function paintLayers(sy) {
+    const M = LAYERS.length;
+    if (!M) return;
+    if (M === 1) {
+      const o = LAYERS[0];
+      if (o.w !== 1) { o.el.style.opacity = 1; o.w = 1; }
+      return;
     }
-    if (!PALS.length) return;
-
-    for (let i = 0; i < PALS.length; i++) {
-      const pos = new Float32Array(15);
-      POS[i % POS.length].forEach((p, k) => {
-        pos[k * 3] = p[0]; pos[k * 3 + 1] = p[1]; pos[k * 3 + 2] = p[2];
-      });
-      // 五团光分别取自五张不同壁纸的主色 —— 一屏里才有冷暖层次
-      const cols = new Float32Array(15);
-      for (let k = 0; k < 5; k++) {
-        let [h, sa, l] = rgb2hsl(...hex2rgb(PALS[(i + k) % PALS.length].cols[k % 5]));
-        // 色相锚定：把每团光拉向 pen 的纸感骨架（粉/橙/黄/青/紫），
-        // 但只拉 72%，原图色相基因仍在 —— 图库再跳也不会跳出水彩色域
-        let d = h - ANCH[k]; d -= Math.round(d);
-        h = ((ANCH[k] + d * .28) % 1 + 1) % 1;
-        sa = cl(sa * .95 + .07, .38, .66);      // 粉彩，不出霓虹
-        l = cl(l * .35 + .48, .64, .77);        // 压向浅纸调
-        const c = hsl2rgb(h, sa, l);
-        cols[k * 3] = c[0]; cols[k * 3 + 1] = c[1]; cols[k * 3 + 2] = c[2];
-      }
-      SC.push({
-        img: IMGS[i] || IMGS[0],
-        bg: new Float32Array(PALS[i].bg),
-        cols,
-        pos,
-        sp: 0.003 + i * 0.0018,
-      });
+    const t = cl(sy / Math.max(1, heroEnd), 0, 1) * (M - 1);
+    const i = Math.min(M - 2, Math.floor(t));
+    const f = t - i;
+    for (let k = 0; k < M; k++) {
+      const w = k === i ? 1 : (k === i + 1 ? f : 0);
+      const o = LAYERS[k];
+      if (Math.abs(w - o.w) > .004) { o.el.style.opacity = w; o.w = w; }
     }
   }
 
-  /* ---------- 花瓣 ---------- */
-  let uid = 0;
-  /** 纯色花瓣（形状照 pen），颜色来自该花对应的壁纸主色 */
-  function flower(n, col) {
-    const rx = n > 7 ? 15 : 21;
-    let s = '';
-    for (let i = 0; i < n; i++) {
-      s += `<ellipse cx="0" cy="-46" rx="${rx}" ry="48" transform="rotate(${i * 360 / n})"/>`;
-    }
-    return `<svg viewBox="-100 -100 200 200" aria-hidden="true">`
-      + `<g class="pt" fill="${col}" fill-opacity=".62">${s}</g>`
-      + `<circle r="8" fill="#fff" fill-opacity=".85" style="pointer-events:none"/></svg>`;
-  }
+  function applyBackdrop(list) {
+    LAYERS.splice(0).forEach(o => o.el.remove());
 
-  const FL = [
-    [0, 58, 10, 42, 5, 1], [0, 4, 60, 28, 7, .6],
-    [1, 8, 16, 38, 8, .8], [1, 56, 54, 44, 6, 1.1],
-    [2, 54, 10, 36, 9, 1], [2, 8, 56, 26, 6, .7],
-    [3, 54, 44, 40, 5, 1], [3, 6, 10, 26, 7, .7],
-    [4, 64, 16, 40, 6, 1], [4, 6, 58, 26, 8, .8],
-  ];
-  const fls = [];
-
-  function buildFlowers(picks) {
-    FL.forEach((f, idx) => {
-      const it = picks[idx % picks.length];
-      if (!it) return;
-      const d = document.createElement('div');
-      d.className = 'fw';
-      d.style.cssText = `left:${f[1]}%;top:${f[2]}%;width:${f[3]}vw`;
-      const sc = SC[idx % Math.max(1, SC.length)];
-      const rgb = sc ? sc.cols.slice((idx % 5) * 3, (idx % 5) * 3 + 3) : [.55, .6, .9];
-      const tint = `rgb(${rgb.map(v => Math.round(v * 255)).join(',')})`;
-      d.innerHTML = flower(f[4], tint);
-      secs[f[0]].appendChild(d);
-      const o = { el: d, svg: d.firstChild, depth: f[5], b: 0, bt: 0, h: 0, ht: 0, base: (idx * 37) % 60 };
-      d.querySelector('.pt').addEventListener('click', (e) => {
-        e.stopPropagation();
-        o.bt = o.bt ? 0 : 1;
-        o.ht += 70;
-      });
-      fls.push(o);
+    list.slice(0, N).forEach((it, i) => {
+      const im = document.createElement('img');
+      im.className = 'bgly';
+      im.alt = '';
+      im.decoding = 'async';
+      // 首屏那张关系到撤遮罩，其余交给浏览器排队
+      im.fetchPriority = i === 0 ? 'high' : 'low';
+      im.src = it.md || it.thumb;
+      mover.appendChild(im);
+      LAYERS.push({ el: im, w: -1 });
     });
+
+    paintLayers(window.scrollY);
+    stack.classList.add('on');
   }
 
   /* ---------- 导航点 ---------- */
   const dotsBox = $('dots');
+  let dotsArr = [];
   function buildDots() {
     dotsBox.innerHTML = '';
     secs.forEach((s, i) => {
@@ -1739,52 +1720,57 @@ void main(){
     b.setAttribute('aria-label', 'API 示例');
     b.onclick = () => $('api').scrollIntoView({ behavior: 'smooth', block: 'start' });
     dotsBox.appendChild(b);
+    dotsArr = Array.from(dotsBox.children);
   }
-  const dots = () => Array.from(dotsBox.children);
+  let dotLast = 0, lastAi = -1;
 
-  /* ---------- 指针 / 交互 ---------- */
-  const bl = Array.from({ length: 5 }, () => ({ x: 0, y: 0, vx: 0, vy: 0 }));
-  let sm = 0, hue = 0, hueT = 0, grab = -1, down = null, ct = -99, vel = 0, lastY = window.scrollY;
-  let clk = { x: 0, y: 0 };
-  const ptr = { x: 0, y: 0, sx: 0, sy: 0, on: 0, g: 0, speed: 0 };
-  const toG = (e) => ({ x: (e.clientX - W / 2) / H, y: -(e.clientY - H / 2) / H });
-
-  window.addEventListener('pointermove', (e) => {
-    const g = toG(e);
-    ptr.speed = Math.hypot(g.x - ptr.x, g.y - ptr.y);
-    ptr.x = g.x; ptr.y = g.y; ptr.on = 1;
-    bf.tx = e.clientX; bf.ty = e.clientY;
-    $('hint').style.opacity = 0;
-  });
-  window.addEventListener('pointerdown', (e) => {
-    if (e.target.closest && e.target.closest('.api-doc')) return;
-    const g = toG(e);
-    ptr.x = g.x; ptr.y = g.y; ptr.on = 1;
-    down = { x: e.clientX, y: e.clientY };
-    let best = 9, bi = -1;
-    bl.forEach((o, i) => { const d = Math.hypot(o.x - g.x, o.y - g.y); if (d < best) { best = d; bi = i; } });
-    grab = best < .6 ? bi : -1;
-    if (grab > -1) document.body.classList.add('drag');
-    clk = { x: g.x, y: g.y };
-    ct = performance.now();
-    $('hint').style.opacity = 0;
-  });
-  const up = (e) => {
-    if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 7) hueT += .7;
-    down = null; grab = -1; document.body.classList.remove('drag');
+  /* ---------- 布局缓存 ----------
+     位置与高度在窗口尺寸不变时是常量，一次量好、滚动时纯算术，
+     整帧不做同步布局。量 offsetTop 而不是 rect：rect 含上一帧自己写的
+     translateY，会把误差反馈回来。 */
+  const copies = Array.from(document.querySelectorAll('.copy'));
+  let SEC_TOP = [], SEC_H = [], COPY_M = [];
+  const measureLayout = () => {
+    const sy = window.scrollY;
+    const apiEl = $('api');
+    API_TOP = apiEl ? apiEl.offsetTop : 1e9;
+    SEC_TOP = secs.map(s => s.getBoundingClientRect().top + sy);
+    SEC_H = secs.map(s => s.offsetHeight);
+    COPY_M = copies.map(c => {
+      const sec = c.closest('.hero-sec');
+      const si = sec ? secs.indexOf(sec) : 0;
+      return { top: (SEC_TOP[si] || 0) + c.offsetTop, h: c.offsetHeight };
+    });
   };
-  window.addEventListener('pointerup', up);
-  window.addEventListener('pointercancel', up);
+  window.addEventListener('resize', measureLayout, { passive: true });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(measureLayout);
 
-  const turnBtn = $('turn');
-  if (turnBtn) turnBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    hueT += .7; ct = performance.now(); clk = { x: 0, y: 0 };
-  });
-
-  /* ---------- 蝴蝶 ---------- */
+  /* ---------- 指针 ---------- */
+  const ptr = { x: 0, y: 0, sx: 0, sy: 0 };
   const bf = { x: -200, y: -200, tx: window.innerWidth * .7, ty: window.innerHeight * .3, vx: 0 };
   const wl = $('wl'), wr = $('wr'), bfEl = $('bf');
+
+  window.addEventListener('pointermove', (e) => {
+    ptr.x = (e.clientX - W / 2) / H;
+    ptr.y = -(e.clientY - H / 2) / H;
+    bf.tx = e.clientX; bf.ty = e.clientY;
+    const hint = $('hint');
+    if (hint) hint.style.opacity = 0;
+  }, { passive: true });
+
+  /* ---------- 换一组壁纸 ---------- */
+  const turnBtn = $('turn');
+  if (turnBtn) turnBtn.addEventListener('click', async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (turnBtn.dataset.busy) return;
+    turnBtn.dataset.busy = '1';
+    try {
+      const d = await fetchList();
+      if (d && d.items && d.items.length) applyBackdrop(d.items);
+    } catch (_) { /* 换图失败就保持原样，不要弹错 */ }
+    turnBtn.dataset.busy = '';
+  });
 
   /* ---------- 主循环 ---------- */
   let running = true;
@@ -1792,104 +1778,51 @@ void main(){
 
   function frame(now) {
     requestAnimationFrame(frame);
-    if (!SC.length) return;
+    if (!LAYERS.length) return;
 
-    const apiTop = $('api').offsetTop;
-    const onDocs = window.scrollY > apiTop - 80;
-    if (!running || onDocs) return;
+    const sy = window.scrollY;
+    if (!running || sy > API_TOP - 80) return;
 
-    const t = now / 1000;
-    const asp = W / H;
-    const target = cl(window.scrollY / Math.max(1, heroEnd), 0, 1) * (N - 1);
-    vel = vel * .9 + Math.abs(window.scrollY - lastY) / H * .4;
-    lastY = window.scrollY;
-    sm += (target - sm) * .07;
+    paintLayers(sy);
 
-    const i = Math.min(N - 2, Math.floor(sm));
-    const f0 = sm - i, f = f0 * f0 * (3 - 2 * f0);
-    const A = SC[i], B = SC[Math.min(SC.length - 1, i + 1)];
-
-    const bg = new Float32Array(3), C = new Float32Array(15), P = new Float32Array(15);
-    for (let k = 0; k < 3; k++) bg[k] = lr(A.bg[k], B.bg[k], f);
-    for (let k = 0; k < 15; k++) { C[k] = lr(A.cols[k], B.cols[k], f); P[k] = lr(A.pos[k], B.pos[k], f); }
-
-    if (curA !== i) { upload(texA, A.img); curA = i; }
-    if (curB !== i + 1) { upload(texB, B.img); curB = i + 1; }
-
-    /* 当前段落高亮 */
-    let ai = 0, am = 9e9;
-    secs.forEach((s, k) => {
-      const r = s.getBoundingClientRect();
-      const dm = Math.abs(r.top + r.height / 2 - H / 2);
-      if (dm < am) { am = dm; ai = k; }
-    });
-    dots().forEach((d, k) => d.classList.toggle('on', k === ai));
-
-    /* 光斑物理 */
-    ptr.sx += (ptr.x - ptr.sx) * .14;
-    ptr.sy += (ptr.y - ptr.sy) * .14;
-    ptr.g += (ptr.on - ptr.g) * .05;
-    ptr.speed *= .9;
-    hue += (hueT - hue) * .05;
-
-    const bArr = new Float32Array(15);
-    bl.forEach((o, k) => {
-      const hx = P[k * 3] * asp + Math.sin(t * .3 + k * 1.7) * .04;
-      const hy = P[k * 3 + 1] + Math.cos(t * .27 + k * 2.1) * .035;
-      let tx = hx, ty = hy, st = .012;
-      if (grab === k) { tx = ptr.x; ty = ptr.y; st = .14; }
-      else if (ptr.on) {
-        const dx = ptr.x - o.x, dy = ptr.y - o.y, d = Math.hypot(dx, dy);
-        if (d < .5) { o.vx += dx * .0007; o.vy += dy * .0007; }
+    /* 导航点高亮：按时间节流 120ms，且只在目标变化时碰 DOM ——
+       用时间而不是帧计数，低帧率设备上才不会变成半秒才响应。 */
+    if (now - dotLast > 120) {
+      dotLast = now;
+      let ai = 0, am = 9e9;
+      for (let k = 0; k < SEC_H.length; k++) {
+        const dm = Math.abs(SEC_TOP[k] - sy + SEC_H[k] / 2 - H / 2);
+        if (dm < am) { am = dm; ai = k; }
       }
-      o.vx = (o.vx + (tx - o.x) * st) * .86;
-      o.vy = (o.vy + (ty - o.y) * st) * .86;
-      o.x += o.vx; o.y += o.vy;
-      bArr[k * 3] = o.x; bArr[k * 3 + 1] = o.y;
-      bArr[k * 3 + 2] = P[k * 3 + 2] * (1 + .06 * Math.sin(t * .8 + k)) * (grab === k ? 1.15 : 1);
-    });
+      if (ai !== lastAi) {
+        dotsArr[lastAi] && dotsArr[lastAi].classList.remove('on');
+        dotsArr[ai] && dotsArr[ai].classList.add('on');
+        lastAi = ai;
+      }
+    }
 
-    gl.useProgram(pr);
-    gl.uniform2f(U.R, cv.width, cv.height);
-    gl.uniform1f(U.T, t);
-    gl.uniform1f(U.hue, hue);
-    gl.uniform1f(U.split, A.sp + vel * .05 + ptr.speed * .2 * (grab > -1 ? 1 : .3));
-    gl.uniform1f(U.pmix, f);
-    gl.uniform3fv(U.bg, bg);
-    gl.uniform3fv(U['c[0]'], C);
-    gl.uniform3fv(U['b[0]'], bArr);
-    gl.uniform3f(U.m, ptr.sx, ptr.sy, ptr.g);
-    gl.uniform3f(U.k, clk.x, clk.y, (now - ct) / 1000);
-
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texA); gl.uniform1i(U.PA, 0);
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texB); gl.uniform1i(U.PB, 1);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-
-    /* 花瓣：越靠画面中心越实，边缘散焦 */
-    fls.forEach(o => {
-      const r = o.el.getBoundingClientRect();
-      const d = ((r.top + r.height / 2) - H / 2) / H;
-      const ad = Math.abs(d);
-      o.b += (o.bt - o.b) * .09;
-      o.h += (o.ht - o.h) * .08;
-      // 模糊量跟花朵实际尺寸挂钩：桌面 600px 大花 30px 散焦，
-      // 手机 174px 小花也 30px 就糊成雾了，必须按比例收缩
-      const kw = cl(r.width / 560, .26, 1.2);
-      const blur = Math.min(30, (1.2 + Math.pow(ad * 2.4, 1.6) * 22 * o.depth) * kw);
-      o.svg.style.transform = `translateY(${(-d * 70 * o.depth).toFixed(1)}px) rotate(${(o.base + d * 55 + o.b * 50 + t * 2).toFixed(1)}deg) scale(${(1 + o.b * .4 + (1 - Math.min(1, ad)) * .06).toFixed(3)})`;
-      o.svg.style.filter = `blur(${blur.toFixed(1)}px) hue-rotate(${(o.h + hue * 57).toFixed(0)}deg)`;
-      o.svg.style.opacity = cl(1.02 - ad * .55, .2, .92);
-    });
+    /* 指针视差：整层平移，不用重新做模糊 */
+    ptr.sx += (ptr.x - ptr.sx) * .05;
+    ptr.sy += (ptr.y - ptr.sy) * .05;
+    if (!reduce) {
+      const tf = `translate3d(${(-ptr.sx * 16).toFixed(1)}px,${(-ptr.sy * 12).toFixed(1)}px,0)`;
+      if (tf !== mover._tf) { mover.style.transform = tf; mover._tf = tf; }
+    }
 
     /* 文案：离中心越远越淡 */
-    document.querySelectorAll('.copy').forEach(c => {
-      const r = c.getBoundingClientRect();
-      const d = ((r.top + r.height / 2) - H / 2) / H;
-      c.style.opacity = cl(1.15 - Math.abs(d) * 1.7, 0, 1);
-      c.style.transform = `translateY(${(d * -30).toFixed(1)}px)`;
-    });
+    for (let k = 0; k < COPY_M.length; k++) {
+      const m = COPY_M[k];
+      if (!m.h) continue;
+      const c = copies[k];
+      const d = ((m.top + m.h / 2) - sy - H / 2) / H;
+      const op = cl(1.15 - Math.abs(d) * 1.7, 0, 1);
+      if (Math.abs(op - (c._op ?? -1)) > .006) { c.style.opacity = op; c._op = op; }
+      const ty = (d * -30).toFixed(1);
+      if (ty !== c._ty) { c.style.transform = `translateY(${ty}px)`; c._ty = ty; }
+    }
 
     /* 蝴蝶跟随指针 */
+    const t = now / 1000;
     const px = bf.tx + Math.cos(t * 1.3) * 40;
     const py = bf.ty + Math.sin(t * 1.7) * 30 - 60;
     const ox = bf.x;
@@ -1897,10 +1830,14 @@ void main(){
     bf.y += (py - bf.y) * .035;
     bf.vx += ((bf.x - ox) - bf.vx) * .1;
     const flap = .3 + .7 * Math.abs(Math.sin(t * (9 + Math.min(14, Math.abs(bf.vx) * 4))));
-    wl.setAttribute('transform', `scale(${flap},1)`);
-    wr.setAttribute('transform', `scale(${flap},1)`);
-    bfEl.style.transform = `translate(${(bf.x - 42).toFixed(1)}px,${(bf.y - 42).toFixed(1)}px) rotate(${cl(bf.vx * 4, -35, 35).toFixed(1)}deg)`;
-    bfEl.style.filter = `hue-rotate(${(hue * 57).toFixed(0)}deg) drop-shadow(0 4px 10px rgba(80,100,220,.25))`;
+    const fq = Math.round(flap * 50) / 50;
+    if (fq !== bf._f) {
+      wl.setAttribute('transform', `scale(${fq},1)`);
+      wr.setAttribute('transform', `scale(${fq},1)`);
+      bf._f = fq;
+    }
+    const btf = `translate(${(bf.x - 42).toFixed(1)}px,${(bf.y - 42).toFixed(1)}px) rotate(${cl(bf.vx * 4, -35, 35).toFixed(1)}deg)`;
+    if (btf !== bf._tf) { bfEl.style.transform = btf; bf._tf = btf; }
   }
   requestAnimationFrame(frame);
 
@@ -1911,27 +1848,27 @@ void main(){
     window.addEventListener('resize', () => { heroEnd = secs[N - 1].offsetTop || 1; });
 
     try {
-      const q = new URLSearchParams({
-        mode: 'chevereto', action: 'list', format: 'json',
-        per_page: '12', sort: 'random', seed: String(Math.floor(Math.random() * 999999) + 1),
-      });
-      const r = await fetch(`${API}?${q}`, { cache: 'no-store' });
-      const d = await r.json();
-      items = d.items || [];
-      if (!items.length) throw new Error('empty');
+      const d = await fetchList();
+      const list = d.items || [];
+      if (!list.length) throw new Error('empty');
 
       const st = $('statTotal');
       if (st && d.total) st.textContent = Number(d.total).toLocaleString();
 
-      await buildScenes(items);
-      buildFlowers(items);
+      applyBackdrop(list);
+      measureLayout();
 
-      /* 首帧把光斑摆到位，避免从中心炸开 */
-      bl.forEach((o, k) => {
-        o.x = SC[0].pos[k * 3] * (W / H);
-        o.y = SC[0].pos[k * 3 + 1];
-      });
-      window.dispatchEvent(new Event('heroready'));   // 光场备好，撤加载页
+      // 首屏那张解码完再撤遮罩，否则会先看到底色再「跳」出壁纸
+      const first = LAYERS[0] && LAYERS[0].el;
+      if (first) {
+        await new Promise((res) => {
+          if (first.complete && first.naturalWidth) return res();
+          first.addEventListener('load', res, { once: true });
+          first.addEventListener('error', res, { once: true });
+          setTimeout(res, 6000);          // 万一卡住，别让遮罩一直挂着
+        });
+      }
+      window.dispatchEvent(new Event('heroready'));
     } catch (e) {
       document.body.classList.add('no-gl');
       window.dispatchEvent(new Event('heroready'));
@@ -1960,6 +1897,210 @@ void main(){
     window.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'auto' });
   });
   on();
+})();
+</script>
+
+<!-- ================= 背景外观设置（右侧抽屉） ================= -->
+<div class="tune" id="tune">
+  <button class="tune-btn" id="tuneBtn" type="button"
+          aria-label="背景外观设置" aria-expanded="false" aria-controls="tunePanel">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
+      <circle cx="12" cy="12" r="3"/>
+    </svg>
+  </button>
+</div>
+
+<div class="tune-veil" id="tuneVeil"></div>
+
+<aside class="tune-drawer" id="tunePanel" role="dialog" aria-modal="true"
+       aria-label="背景外观设置" aria-hidden="true">
+  <header class="td-hd">
+    <div class="tune-hd">
+      <b>背景外观</b>
+      <span>拖动即时生效，调完自动记住</span>
+    </div>
+    <button class="td-x" id="tuneClose" type="button" aria-label="关闭设置">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+           stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </header>
+
+  <div class="td-body">
+    <div class="td-presets" role="group" aria-label="外观预设">
+      <button class="td-p" type="button" data-i="0" aria-pressed="false">清透</button>
+      <button class="td-p" type="button" data-i="1" aria-pressed="false">纸感</button>
+      <button class="td-p" type="button" data-i="2" aria-pressed="false">沉静</button>
+      <button class="td-p" type="button" data-i="3" aria-pressed="false">浓烈</button>
+    </div>
+
+    <div class="tune-row"><label for="rBlur">模糊强度</label><output id="oBlur" for="rBlur">30px</output></div>
+    <input class="tune-rng" id="rBlur" type="range" min="0" max="48" step="1" value="30" aria-label="模糊强度">
+
+    <div class="tune-row"><label for="rScrim">遮罩强度</label><output id="oScrim" for="rScrim">64%</output></div>
+    <input class="tune-rng" id="rScrim" type="range" min="0" max="100" step="1" value="64" aria-label="遮罩强度">
+
+    <div class="tune-row"><label for="rPaper">纸张感</label><output id="oPaper" for="rPaper">16%</output></div>
+    <input class="tune-rng" id="rPaper" type="range" min="0" max="100" step="1" value="16" aria-label="纸张感">
+
+    <div class="tune-row"><label for="rSat">色彩浓度</label><output id="oSat" for="rSat">126%</output></div>
+    <input class="tune-rng" id="rSat" type="range" min="60" max="200" step="2" value="126" aria-label="色彩浓度">
+  </div>
+
+  <footer class="td-ft">
+    <p class="tune-tip">遮罩低于 30% 时，标题容易糊在图上。</p>
+    <button class="tune-reset" id="tuneReset" type="button">恢复默认</button>
+  </footer>
+</aside>
+<script>
+(function () {
+  var KEY = 'wp-tune-v1';
+  var root = document.documentElement;
+  var sm = matchMedia('(max-width: 820px)').matches;
+
+  // 手机屏小，同样的模糊半径会糊成一片雾，默认收一档
+  var DEF = { blur: sm ? 20 : 30, scrim: 64, paper: 16, sat: 126 };
+
+  // 预设四组，与按钮顺序一致
+  var PRESETS = [
+    { blur: 14, scrim: 44, paper: 4, sat: 120 },
+    { blur: 30, scrim: 64, paper: 16, sat: 126 },
+    { blur: 40, scrim: 80, paper: 34, sat: 96 },
+    { blur: 20, scrim: 50, paper: 2, sat: 178 }
+  ];
+  var P = Object.assign({}, DEF);
+
+  try {
+    var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (saved && typeof saved === 'object') {
+      ['blur', 'scrim', 'paper', 'sat'].forEach(function (k) {
+        if (typeof saved[k] === 'number' && isFinite(saved[k])) P[k] = saved[k];
+      });
+    }
+  } catch (e) { /* 存储被禁用就按默认走 */ }
+
+  var $ = function (id) { return document.getElementById(id); };
+  var R = {
+    blur: $('rBlur'), scrim: $('rScrim'), paper: $('rPaper'), sat: $('rSat')
+  };
+  var O = {
+    blur: $('oBlur'), scrim: $('oScrim'), paper: $('oPaper'), sat: $('oSat')
+  };
+  var pbtns = [].slice.call(document.querySelectorAll('.td-p'));
+
+  // 四个数全对上才算命中某个预设
+  function markPreset() {
+    var hit = -1;
+    PRESETS.forEach(function (p, i) {
+      if (p.blur === P.blur && p.scrim === P.scrim && p.paper === P.paper && p.sat === P.sat) hit = i;
+    });
+    pbtns.forEach(function (b, i) { b.setAttribute('aria-pressed', i === hit ? 'true' : 'false'); });
+  }
+
+  // 纸上取值：sepia 0~.5、saturate 60%~200%、遮罩 0~1
+  function paint() {
+    root.style.setProperty('--bg-blur', P.blur + 'px');
+    root.style.setProperty('--scrim', (P.scrim / 100).toFixed(3));
+    root.style.setProperty('--bg-paper', (P.paper / 200).toFixed(3));
+    root.style.setProperty('--bg-sat', P.sat + '%');
+
+    O.blur.textContent = P.blur + 'px';
+    O.scrim.textContent = P.scrim + '%';
+    O.paper.textContent = P.paper + '%';
+    O.sat.textContent = P.sat + '%';
+
+    markPreset();
+  }
+
+  // 已填充的轨道用 --p 画，webkit 只认这个办法
+  function fill(el) {
+    var min = +el.min, max = +el.max;
+    el.style.setProperty('--p', ((+el.value - min) / (max - min) * 100).toFixed(2) + '%');
+  }
+
+  function sync() {
+    Object.keys(R).forEach(function (k) {
+      R[k].value = P[k];
+      fill(R[k]);
+    });
+    paint();
+  }
+
+  var saveTimer = 0;
+  function save() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () {
+      try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) {}
+    }, 220);
+  }
+
+  Object.keys(R).forEach(function (k) {
+    R[k].addEventListener('input', function () {
+      P[k] = +R[k].value;
+      fill(R[k]);
+      paint();
+      save();
+    });
+  });
+
+  pbtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      var p = PRESETS[+b.getAttribute('data-i')];
+      if (!p) return;
+      P = { blur: p.blur, scrim: p.scrim, paper: p.paper, sat: p.sat };
+      sync();
+      save();
+    });
+  });
+
+  $('tuneReset').addEventListener('click', function () {
+    P = Object.assign({}, DEF);
+    sync();
+    save();
+  });
+
+  /* ---------- 抽屉开合 ---------- */
+  var btn = $('tuneBtn'), drawer = $('tunePanel'), veil = $('tuneVeil'), xBtn = $('tuneClose');
+  var isOpen = false;
+
+  function setOpen(v) {
+    if (v === isOpen) return;
+    isOpen = v;
+    // 滚动条宽度要在锁滚动之前量，否则已经是 0
+    var sw = window.innerWidth - document.documentElement.clientWidth;
+    drawer.classList.toggle('is-open', v);
+    veil.classList.toggle('is-open', v);
+    btn.setAttribute('aria-expanded', v ? 'true' : 'false');
+    drawer.setAttribute('aria-hidden', v ? 'false' : 'true');
+    document.documentElement.classList.toggle('tune-lock', v);
+    // 补回滚动条让出的宽度，正文不会因为滚动条消失而左右跳
+    document.body.style.paddingRight = (v && sw > 0) ? sw + 'px' : '';
+    if (v) {
+      // 等滑入差不多完成再给焦点，开局就抢焦点会触发滚动
+      setTimeout(function () { if (isOpen) xBtn.focus({ preventScroll: true }); }, 100);
+    } else if (drawer.contains(document.activeElement)) {
+      btn.focus({ preventScroll: true });
+    }
+  }
+
+  btn.addEventListener('click', function () { setOpen(!isOpen); });
+  xBtn.addEventListener('click', function () { setOpen(false); });
+  veil.addEventListener('click', function () { setOpen(false); });
+
+  document.addEventListener('keydown', function (e) {
+    if (!isOpen) return;
+    if (e.key === 'Escape') { setOpen(false); return; }
+    if (e.key !== 'Tab') return;
+    // 焦点在抽屉里转圈，别溜到背后的页面上
+    var f = drawer.querySelectorAll('button, input');
+    if (!f.length) return;
+    var first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
+
+  sync();
 })();
 </script>
 </body>
