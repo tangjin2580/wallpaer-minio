@@ -959,6 +959,10 @@ body.dark #content nav .profile-menu li a {
   --nav-fade-1: rgba(249,249,249,.95); --nav-fade-2: rgba(249,249,249,0);
 }
 body.dark {
+  /* var() 在 :root 声明时就求值了，body.dark 改 --dark 不会回溯到 --ink，这里必须重写 */
+  --ink: #fbfbfb;
+  --paper: #12121e;
+  --edge-hi: rgba(255,255,255,.04);
   --card: #1b1b2b;
   --muted: #a9a9b6; --muted-2: #9292a0; --faint: #6f6f80;
   --line: #333344; --line-2: #414155;
@@ -999,6 +1003,9 @@ body.dark #content nav .api-badge { color: #8fc5ff; }
 #content nav .avatar { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--blue); color: #fff; font: 700 12px var(--poppins); }
 #content main footer { text-align: center; margin-top: 24px; color: var(--muted); font: 12px var(--lato); }
 .card.filter-hide { display: none !important; }
+/* 搜索命中字符：浅色用琥珀底，深色换成同色系暗底 */
+mark.api-hit { background: #ffe08a; color: #342e37; border-radius: 3px; padding: 0 2px; font-weight: 600; }
+body.dark mark.api-hit { background: #7a6424; color: #fff4cc; }
 /* 窄屏：表格整块横向滚动，别把列挤成竖排 */
 .xscroll { overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
 .xscroll table { min-width: 560px; }
@@ -1855,10 +1862,54 @@ loadPreview();
   main.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; mark(); }); }, { passive: true });
   window.addEventListener('load', mark);
 
-  /* 搜索：按卡片标题与正文过滤，命中数写进统计卡 */
+  /* 搜索：过滤卡片 + 把命中的字符标出来；按钮/回车跳到第一个命中 */
   const cards = Array.from(document.querySelectorAll('.api-body .card'));
   $('statEndpoints').textContent = cards.length;
-  const input = $('searchInput');
+  const input = $('searchInput'), form = $('searchForm');
+  const searchBtn = form.querySelector('.search-btn');
+  const apiBody = document.querySelector('.api-body');
+
+  /* 还原标记：mark 换回纯文本再 normalize，避免留下碎片文本节点 */
+  function clearHits() {
+    apiBody.querySelectorAll('mark.api-hit').forEach(m => {
+      m.replaceWith(document.createTextNode(m.textContent));
+    });
+    apiBody.normalize();
+  }
+
+  /* TreeWalker 只取真正含关键词的文本节点；先收集再替换，边走边改会漏节点 */
+  function paintHits(q) {
+    clearHits();
+    if (!q) return 0;
+    const walker = document.createTreeWalker(apiBody, NodeFilter.SHOW_TEXT, {
+      acceptNode(n) {
+        if (!n.nodeValue || n.nodeValue.toLowerCase().indexOf(q) < 0) return NodeFilter.FILTER_REJECT;
+        if (n.parentElement && n.parentElement.closest('script, style, mark')) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    let hits = 0;
+    nodes.forEach(n => {
+      const text = n.nodeValue, low = text.toLowerCase();
+      const frag = document.createDocumentFragment();
+      let from = 0, at;
+      while ((at = low.indexOf(q, from)) !== -1) {
+        if (at > from) frag.appendChild(document.createTextNode(text.slice(from, at)));
+        const mk = document.createElement('mark');
+        mk.className = 'api-hit';
+        mk.textContent = text.slice(at, at + q.length);
+        frag.appendChild(mk);
+        hits++;
+        from = at + q.length;
+      }
+      if (from < text.length) frag.appendChild(document.createTextNode(text.slice(from)));
+      n.parentNode.replaceChild(frag, n);
+    });
+    return hits;
+  }
+
   function filter() {
     const q = input.value.trim().toLowerCase();
     let n = 0;
@@ -1867,10 +1918,31 @@ loadPreview();
       c.classList.toggle('filter-hide', !hit);
       if (hit) n++;
     });
+    const hits = paintHits(q);
     $('statEndpoints').textContent = n;
+    input.title = q ? `命中 ${n} 张卡片 / ${hits} 处` : '筛选端点 / 参数';
   }
+
+  function jumpFirst() {
+    const first = cards.find(c => !c.classList.contains('filter-hide'));
+    if (first && input.value.trim()) first.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   input.addEventListener('input', filter);
-  $('searchForm').addEventListener('submit', e => { e.preventDefault(); filter(); input.blur(); });
+  /* 手机端输入框默认收起：第一次点按钮只展开；桌面点按钮直接搜索并跳转 */
+  searchBtn.addEventListener('click', e => {
+    if (window.innerWidth <= 576 && !form.classList.contains('show')) {
+      e.preventDefault();
+      form.classList.add('show');
+      input.focus();
+    }
+  });
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    filter();
+    jumpFirst();
+    input.blur();
+  });
 
   /* 顶部服务状态：/health 探活 */
   fetch('/random.php?mode=chevereto&action=albums', { cache: 'no-store' }).then(r => r.ok ? r.json() : Promise.reject()).then(d => {
