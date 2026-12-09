@@ -26,7 +26,7 @@ header('Cache-Control: no-cache, must-revalidate');
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>壁纸墙 · 随机壁纸图库</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%233C91E6'/%3E%3Cpath d='M12 44l13-15 9 10 7-8 11 13z' fill='%23fff'/%3E%3Ccircle cx='42' cy='20' r='5' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <style>
   :root {
     --bg: #08090c;
@@ -551,6 +551,48 @@ header('Cache-Control: no-cache, must-revalidate');
     .wpload-txt {
       position: static; width: auto; height: auto; overflow: visible; clip-path: none;
     }
+  }
+
+  /* ================= 回到顶部浮标 =================
+     From Uiverse.io by waliddu001 - https://uiverse.io/waliddu001/orange-panther-33
+     MIT License, Copyright (c) vinodjangid07 (Vinod Jangid), waliddu001
+     与首页同一套样式：50px 圆 + 4px 紫光晕，hover 展开成 140px 胶囊、箭头飞出、文字自下升起。
+     配色改成本页深色主题变量（--acc / --bg），文案中文。 */
+  .ubtn {
+    --ubtn-bg: var(--acc);
+    --ubtn-hover: var(--acc-2);
+    --ubtn-ring: rgba(122, 162, 255, .28);
+    --ubtn-fg: #08090c;
+    --ubtn-label: "回到顶部";
+
+    position: fixed;
+    right: clamp(16px, 3vw, 34px);
+    bottom: calc(clamp(16px, 3vw, 34px) + env(safe-area-inset-bottom, 0px));
+    z-index: 35;
+    width: 50px; height: 50px;
+    display: flex; align-items: center; justify-content: center;
+    border: none; border-radius: 50%;
+    background-color: var(--ubtn-bg);
+    box-shadow: 0 0 0 4px var(--ubtn-ring);
+    font-weight: 600; font-family: inherit;
+    text-decoration: none; cursor: pointer; overflow: hidden;
+    transition: width .3s, border-radius .3s, background-color .3s, opacity .35s, transform .35s;
+  }
+  .ubtn svg { width: 12px; transition: transform .3s; }
+  .ubtn path { fill: var(--ubtn-fg); }
+  .ubtn:hover { width: 140px; border-radius: 50px; background-color: var(--ubtn-hover); }
+  .ubtn:hover svg { transform: translateY(-200%); }
+  .ubtn::before {
+    position: absolute; bottom: -20px;
+    content: var(--ubtn-label);
+    color: var(--ubtn-fg); font-size: 0; white-space: nowrap;
+  }
+  .ubtn:hover::before { font-size: 13px; opacity: 1; bottom: unset; transition-duration: .3s; }
+  .ubtn:focus-visible { outline: 2px solid var(--acc); outline-offset: 5px; }
+  /* 未滚过一屏时收起，避免压住首屏；翻页模式锁滚动时也隐藏 */
+  .ubtn.off { opacity: 0; pointer-events: none; transform: translateY(14px); }
+  @media (prefers-reduced-motion: reduce) {
+    .ubtn, .ubtn svg { transition: none; }
   }
 </style>
 </head>
@@ -1843,6 +1885,34 @@ function syncURL() {
 
   // 定时探活代理（换壁纸按钮的可用态）
   setInterval(checkAgent, 20000);
+})();
+</script>
+
+<!-- ================= 回到顶部 =================
+     From Uiverse.io by waliddu001 - https://uiverse.io/waliddu001/orange-panther-33
+     MIT License, Copyright (c) vinodjangid07 (Vinod Jangid), waliddu001 -->
+<button class="ubtn off" id="toTop" type="button" aria-label="回到页面顶部" title="回到顶部">
+  <svg viewBox="0 0 384 512" aria-hidden="true" focusable="false">
+    <path d="M214.6 41.4c-12.5-12.5-32.8-12.5-45.3 0l-160 160c-12.5 12.5-12.5 32.8 0 45.3s32.8 12.5 45.3 0L160 141.2V448c0 17.7 14.3 32 32 32s32-14.3 32-32V141.2L329.4 246.6c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3l-160-160z"></path>
+  </svg>
+</button>
+<script>
+(function () {
+  var b = document.getElementById('toTop');
+  if (!b) return;
+  var smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var on = function () {
+    // 翻页模式会锁 body 滚动，此时按钮无意义，直接收起
+    var locked = document.body.style.overflow === 'hidden';
+    b.classList.toggle('off', locked || window.scrollY < window.innerHeight * 1.2);
+  };
+  window.addEventListener('scroll', on, { passive: true });
+  b.addEventListener('click', function () {
+    window.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'auto' });
+  });
+  // 模式切换会改 body.overflow，用轮询兜底捕捉（翻页/卡片切换时也能及时显隐）
+  setInterval(on, 300);
+  on();
 })();
 </script>
 </body>
