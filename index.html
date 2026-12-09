@@ -2209,9 +2209,10 @@ loadPreview();
   (function settle() {
     if (reduce) return;
     const MIN_D = 64;     // 比这更近就算已经对齐
-    const IDLE = 170;     // 停手多久算「松手」，得等惯性滚完
-    const COOL = 380;     // 距最后一次滚轮/触摸的冷却，慢速滚轮中途别插进来
-    let timer = 0, busy = false, lastUser = 0;
+    const IDLE = 110;     // 停手多久算「松手」，够惯性滚完尾巴就行
+    const COOL_MIN = 110; // 连滚之后停手：滚轮不会再来了，几乎不用等
+    const COOL_MAX = 420; // 慢滚最多等这么久
+    let timer = 0, busy = false, lastUser = 0, gap = 0, raf = 0, sbSaved = null;
     let lastSy = window.scrollY, dir = 1;
 
     /* 阈值存在 CSS 变量里（设置抽屉在另一个 script 里写），每次判定现取，
@@ -2223,16 +2224,23 @@ loadPreview();
       return isFinite(v) ? v : .45;
     }
 
+    /* 冷却不再是个定值。慢滚时两次 wheel 能隔 300ms 以上，得等足一个间隔，
+       否则会在用户还在慢慢滚的途中插进来抢；而快速连滚（滚轮、触控板惯性）
+       之后停手，下一个滚轮事件基本不会来了 —— 这时候还等 380ms 纯属发呆。 */
+    function cool() {
+      return gap > 200 ? Math.min(COOL_MAX, gap + 70) : COOL_MIN;
+    }
+
     function centers() {
       return SEC_TOP.map((t, i) => Math.round(t + SEC_H[i] / 2 - H / 2));
     }
 
     function snap() {
-      /* 慢滚时两次 wheel 的间隔能到 300ms 以上，光看 scroll 停 170ms 会误判成
-         「松手了」，然后一路跟滚轮抢 —— 加一层按滚轮时间的冷却，
-         等真正不动了再补。 */
+      /* 慢滚时两次 wheel 的间隔能到 300ms 以上，光看 scroll 停 110ms 会误判成
+         「松手了」，然后一路跟滚轮抢 —— 按最近的滚轮间隔决定还要等多久。 */
       const since = performance.now() - lastUser;
-      if (since < COOL) { timer = setTimeout(snap, COOL - since + 30); return; }
+      const cd = cool();
+      if (since < cd) { timer = setTimeout(snap, cd - since + 20); return; }
 
       if (busy || !SEC_TOP.length) return;
       if (document.documentElement.classList.contains('tune-lock')) return;
@@ -2264,25 +2272,64 @@ loadPreview();
       if (Math.abs(cs[best] - sy) < MIN_D) return;
 
       busy = true;
-      window.scrollTo({ top: cs[best], behavior: 'smooth' });
-      /* smooth 没有完成回调，估个时长解锁；中途被用户接管的概率很低，真接管了
-         下面的 wheel/touchstart 也会立刻放开 */
-      setTimeout(() => { busy = false; }, 640);
+      glide(cs[best]);
+    }
+
+    /* 不用原生 behavior:'smooth' —— 它是 ease-in-out，跑 460px 的前 150ms 只挪
+       5px 左右，看上去跟没反应一样。改成起步就走的 easeOutCubic，并按距离
+       给时长，最多 300ms 之内一定落到目标。
+       注意 html 上开着 scroll-behavior:smooth，逐帧 scrollTo 会被它再平滑一层，
+       变成一堆互相打断的动画 —— 动画期间先把这条临时关掉，结束后还原。 */
+    function glide(to) {
+      const from = window.scrollY, dist = to - from;
+      if (!dist) { unlock(); return; }
+      const el = document.documentElement;
+      if (sbSaved === null) { sbSaved = el.style.scrollBehavior; el.style.scrollBehavior = 'auto'; }
+      const dur = Math.min(300, Math.max(160, Math.abs(dist) * .38));
+      const t0 = performance.now();
+      cancelAnimationFrame(raf);
+      const step = (t) => {
+        const p = Math.min(1, (t - t0) / dur);
+        const e = 1 - Math.pow(1 - p, 3);
+        window.scrollTo(0, from + dist * e);
+        if (p < 1) raf = requestAnimationFrame(step);
+        else { stopGlide(); unlock(); }
+      };
+      raf = requestAnimationFrame(step);
+    }
+
+    function stopGlide() {
+      cancelAnimationFrame(raf);
+      raf = 0;
+      if (sbSaved !== null) {
+        document.documentElement.style.scrollBehavior = sbSaved;
+        sbSaved = null;
+      }
+    }
+
+    function unlock() {
+      busy = false;
     }
 
     /* 用户自己动手就撒手，别跟滚轮抢 */
     function yield_() {
-      lastUser = performance.now();
+      const now = performance.now();
+      if (lastUser) {
+        const d = now - lastUser;
+        gap = d > 700 ? 0 : d;      // 隔这么久，算另一次滚动了
+      }
+      lastUser = now;
       busy = false;
+      stopGlide();
       clearTimeout(timer);
     }
     window.addEventListener('wheel', yield_, { passive: true });
-    window.addEventListener('touchstart', yield_, { passive: true });
+    window.addEventListener('touchstart', () => { gap = 0; yield_(); }, { passive: true });
 
     window.addEventListener('scroll', () => {
       const sy = window.scrollY;
       if (sy !== lastSy) { dir = sy > lastSy ? 1 : -1; lastSy = sy; }
-      if (busy) return;
+      if (busy) return;      // 补页动画自己会收尾，别插进去重新计时
       clearTimeout(timer);
       timer = setTimeout(snap, IDLE);
     }, { passive: true });
