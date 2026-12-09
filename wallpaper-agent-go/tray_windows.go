@@ -64,7 +64,7 @@ const (
 	swHide = 0
 
 	// 壁纸墙地址（打开托盘菜单「打开壁纸墙」用），可用环境变量覆盖
-	defaultGalleryURL = "http://tangjn.cn:9999/wall.php"
+	defaultGalleryURL = "https://tangjn.cn/wall.php"
 )
 
 // ── 结构体（内存布局必须与 Win32 一致） ──────────────────────

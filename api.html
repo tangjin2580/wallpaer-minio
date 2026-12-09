@@ -1185,7 +1185,7 @@ body.dark mark.api-hit { background: #7a6424; color: #fff4cc; }
   <h3>JSON 接口（返回图片链接，便于脚本/客户端调用）</h3>
   <div class="endpoint"><span class="method">GET</span><span class="path">/random.php<span class="param">?format</span><span class="eq">=</span><span class="val">json</span></span></div>
   <pre>{
-  "image_url": "http://tangjn.cn:9999/image.php?key=...",
+  "image_url": "https://tangjn.cn/image.php?key=...",
   "title": "二次元电脑壁纸",
   "source": "chevereto",
   "album_id": 22,
@@ -1231,8 +1231,8 @@ body.dark mark.api-hit { background: #7a6424; color: #fff4cc; }
 <!-- 一键设为桌面壁纸：本机代理 -->
 <div class="card" id="agent">
   <h2>🖥 一键设为桌面壁纸（本机代理）</h2>
-  <p class="note">浏览器出于安全限制，<strong>网页 JS 永远无法直接修改系统壁纸</strong>——这条边界绕不过去。可行且干净的做法只有一个：在你电脑上跑一个极小的本地代理，网页只向 <code>127.0.0.1</code> 发一个 HTTP 请求，由代理调用系统原生命令完成更换。</p>
-  <pre>网页按钮  →  fetch('http://127.0.0.1:5899/set')  →  代理下载图片  →  系统 API  →  桌面壁纸更换</pre>
+  <p class="note">浏览器出于安全限制，<strong>网页 JS 永远无法直接修改系统壁纸</strong>——这条边界绕不过去。可行且干净的做法只有一个：在你电脑上跑一个极小的本地代理，网页通过 <code>wallpaper://set</code> 协议唤起它，由代理调用系统原生命令完成更换。<strong>用协议而不是 fetch 回环地址，是为了绕开浏览器对「公网页面访问本机」的拦截</strong>——所以 HTTPS 页面、http 页面都能用。</p>
+  <pre>网页按钮  →  wallpaper://set?url=...  →  本地代理接管  →  下载图片  →  系统 API  →  桌面壁纸更换</pre>
 
   <h3>① 下载代理程序（不需要 Node）</h3>
   <p class="note">代理是 <strong>Go 写的单文件二进制</strong>，<strong>零依赖</strong>——不用装 Node、不用 <code>npm install</code>、不用装任何运行时，下载下来直接能跑。按你的系统选一个：</p>
@@ -1292,7 +1292,7 @@ $env:WALLPAPER_AGENT_PORT=5900; .\wallpaper-agent-windows-amd64.exe</pre>
   <div class="endpoint"><span class="method">GET</span><span class="path">/current<span class="note">   读取当前壁纸（仅 macOS 支持）</span></span></div>
   <div class="endpoint"><span class="method">POST</span><span class="path">/set<span class="param">   { "url": "图片地址" }</span></span></div>
 
-  <div class="tip">🔒 代理默认对所有网页开放调用（CORS <code>*</code>）以方便调试，代价是本机浏览器访问的任意页面理论上都能请求它换壁纸。长期自用建议写死来源或加口令：<br><code>WALLPAPER_AGENT_ORIGIN=http://192.168.31.251:9999 ./wallpaper-agent-darwin-arm64</code><br><code>WALLPAPER_AGENT_TOKEN=你的口令 ./wallpaper-agent-darwin-arm64</code>　（加口令后请求需带 <code>x-wallpaper-token</code> 头）</div>
+  <div class="tip">🔒 代理默认对所有网页开放调用（CORS <code>*</code>）以方便调试，代价是本机浏览器访问的任意页面理论上都能请求它换壁纸。长期自用建议写死来源或加口令：<br><code>WALLPAPER_AGENT_ORIGIN=https://tangjn.cn ./wallpaper-agent-darwin-arm64</code><br><code>WALLPAPER_AGENT_TOKEN=你的口令 ./wallpaper-agent-darwin-arm64</code>　（加口令后请求需带 <code>x-wallpaper-token</code> 头）</div>
 </div>
 
 <!-- 图源模式 -->
