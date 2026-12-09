@@ -617,7 +617,7 @@
   /* 分组小标题：把「背景」和「滚动」两摊参数分开，别让人以为吸附阈值也是滤镜 */
   .td-sec {
     display: flex; align-items: center; gap: 10px;
-    margin: 24px 0 0;
+    margin: 19px 0 0;
     font-size: 11px; letter-spacing: .16em;
     color: color-mix(in srgb, var(--ink) 55%, transparent);
   }
@@ -628,7 +628,7 @@
 
   .tune-row {
     display: flex; align-items: baseline; justify-content: space-between;
-    margin: 22px 0 5px;
+    margin: 17px 0 3px;
   }
   .tune-row label { font-size: 12.5px; color: color-mix(in srgb, var(--ink) 78%, transparent); }
   .tune-row output {
@@ -638,7 +638,7 @@
 
   .tune-rng {
     -webkit-appearance: none; appearance: none;
-    display: block; width: 100%; height: 20px;
+    display: block; width: 100%; height: 18px;
     background: transparent; cursor: pointer;
   }
   /* 轨道用渐变画进度：webkit 没有 ::-moz-range-progress 那种能力 */
@@ -669,12 +669,12 @@
   }
   /* 手指比鼠标粗，触控区给到 26px、滑块放大到 16px */
   @media (max-width: 820px) {
-    .tune-rng { height: 26px; }
+    .tune-rng { height: 23px; }
     .tune-rng::-webkit-slider-thumb { width: 16px; height: 16px; margin-top: -6.5px; }
-    .tune-row { margin: 20px 0 3px; }
+    .tune-row { margin: 13px 0 2px; }
     .tune-drawer { width: min(342px, 88vw); border-radius: 18px 0 0 18px; max-height: calc(100vh - 56px); max-height: calc(100dvh - 56px); }
     .td-hd { padding: 0 16px 14px 20px; }
-    .td-body { padding: 16px 20px 16px; }
+    .td-body { padding: 12px 20px 12px; }
     .td-ft { padding: 13px 20px 14px; }
   }
   /* 窗口太矮时别居中悬着了：退回贴边全高，把上下那 80px 空隙还给内容 */
@@ -2197,36 +2197,34 @@ loadPreview();
   }
   requestAnimationFrame(frame);
 
-  /* ---------- 松手对齐 ----------
-     每节 112vh，相邻两节的文案中心相距 974px，而视口只有 900px，
-     所以滚到两节之间停下时，屏幕中间必然是一整片空白 ——
-     上一节的 CTA 还挂在顶部，下一节的标题刚从底部露头，两页各剩一成多的透明度。
-     这跟「卡住」在观感上没区别，实测 sy=600 时两节只剩 12% / 27%。
-
-     这里在滚动停手后把位置补到整页：一屏始终是一整页。
-     只作用于叙事区 —— 越过最后一节中心就交给后面的文档，不再往回拉，
-     否则从「看腻了 UI」滚向 API 时会一直被拽回去。 */
+  /* ---------- 整页滚动（滚一下翻一页） ----------
+     每节 112vh，相邻两节文案中心相距 974px，而视口只有 900px —— 一屏装不下两节。
+     与其等用户停下来再补，不如直接在叙事区接管滚轮：攒够「翻页触发」的距离
+     就整页翻过去，落点带一点回弹（过冲后收回），像推到位又轻轻弹一下。
+     越过最后一节就交还给后面的文档，不再接管。 */
   (function settle() {
     if (reduce) return;
-    const MIN_D = 64;     // 比这更近就算已经对齐
-    const IDLE = 110;     // 停手多久算「松手」，够惯性滚完尾巴就行
-    const COOL_MIN = 110; // 连滚之后停手：滚轮不会再来了，几乎不用等
-    const COOL_MAX = 420; // 慢滚最多等这么久
+    const MIN_D = 64;      // 差得比这还近，就算已经到位
+    const IDLE = 110;      // 非滚轮滚动（触摸 / 键盘 / 滚动条）停手多久算完
+    const COOL_MIN = 110, COOL_MAX = 420;
+    const QUIET = 520;     // 两次翻页的最短间隔：一次手势只翻一页
+    const TOUCH_MIN = 70;  // 手指位移不够就别补页
     let timer = 0, busy = false, lastUser = 0, gap = 0, raf = 0, sbSaved = null;
     let lastSy = window.scrollY, dir = 1;
+    let acc = 0, lastWheelAt = 0, fired = false;
+    let touchFrom = 0, touchMoved = 0;
 
-    /* 阈值存在 CSS 变量里（设置抽屉在另一个 script 里写），每次判定现取，
-       拖完滑块不用刷新就生效。0 等于彻底关掉吸附。 */
-    function snapClear() {
+    /* 参数都存在 CSS 变量里（设置抽屉写），每次判定现取 —— 拖完滑块立刻生效 */
+    function cssNum(name, def) {
       const v = parseFloat(
-        getComputedStyle(document.documentElement).getPropertyValue('--snap-clear')
+        getComputedStyle(document.documentElement).getPropertyValue(name)
       );
-      return isFinite(v) ? v : .45;
+      return isFinite(v) ? v : def;
     }
+    const snapClear = () => cssNum('--snap-clear', .45);
+    const trigger = () => Math.max(10, cssNum('--flip-trigger', 100));
+    const bounce = () => cssNum('--flip-bounce', .6);
 
-    /* 冷却不再是个定值。慢滚时两次 wheel 能隔 300ms 以上，得等足一个间隔，
-       否则会在用户还在慢慢滚的途中插进来抢；而快速连滚（滚轮、触控板惯性）
-       之后停手，下一个滚轮事件基本不会来了 —— 这时候还等 380ms 纯属发呆。 */
     function cool() {
       return gap > 200 ? Math.min(COOL_MAX, gap + 70) : COOL_MIN;
     }
@@ -2235,65 +2233,46 @@ loadPreview();
       return SEC_TOP.map((t, i) => Math.round(t + SEC_H[i] / 2 - H / 2));
     }
 
-    function snap() {
-      /* 慢滚时两次 wheel 的间隔能到 300ms 以上，光看 scroll 停 110ms 会误判成
-         「松手了」，然后一路跟滚轮抢 —— 按最近的滚轮间隔决定还要等多久。 */
-      const since = performance.now() - lastUser;
-      const cd = cool();
-      if (since < cd) { timer = setTimeout(snap, cd - since + 20); return; }
-
-      if (busy || !SEC_TOP.length) return;
-      if (document.documentElement.classList.contains('tune-lock')) return;
-      const cs = centers();
-      const sy = window.scrollY;
-      if (sy > cs[cs.length - 1]) return;     // 已经滚过最后一节，别拉回来
-
-      /* 只有「两页都看不清」时才动手 —— 只要还有一节的主文案留在屏幕里就不打扰。
-         否则轻轻滚一点就被拽回页中心，比卡在中间更烦人。
-         门槛可在设置里调：调高更积极，0 就完全不干预。 */
-      const limit = snapClear();
-      let clear = false;
-      for (let k = 0; k < COPY_M.length; k++) {
-        const m = COPY_M[k];
-        if (!m.h) continue;
-        const d = (m.top + m.h / 2 - sy - H / 2) / H;
-        if (1.15 - Math.abs(d) * 1.7 >= limit) { clear = true; break; }
+    /* 顺着方向数，下一节的中心；到头了返回 null。
+       距离要超过 MIN_D 才算「下一页」—— 顶部 0 与第一节中心 54 只差 54px，
+       不跳过的话滚一下会被判成「已经到位」，一格滚轮就白滚了。 */
+    function stepOf(d) {
+      const cs = centers(), sy = window.scrollY;
+      if (d > 0) {
+        for (let i = 0; i < cs.length; i++) if (cs[i] > sy + MIN_D) return cs[i];
+        return null;
       }
-      if (clear) return;
-
-      /* 顺着滚动方向补到下一整页，不做「最近点」——
-         在两页正中偏上时最近点是上一页，往回拽半屏，比不动还怪。 */
-      let best = -1;
-      for (let i = 0; i < cs.length; i++) {
-        if (dir > 0) { if (cs[i] > sy && (best < 0 || cs[i] < cs[best])) best = i; }
-        else if (cs[i] < sy && (best < 0 || cs[i] > cs[best])) best = i;
-      }
-      if (best < 0) return;
-      if (Math.abs(cs[best] - sy) < MIN_D) return;
-
-      busy = true;
-      glide(cs[best]);
+      for (let i = cs.length - 1; i >= 0; i--) if (cs[i] < sy - MIN_D) return cs[i];
+      return null;
     }
 
-    /* 不用原生 behavior:'smooth' —— 它是 ease-in-out，跑 460px 的前 150ms 只挪
-       5px 左右，看上去跟没反应一样。改成起步就走的 easeOutCubic，并按距离
-       给时长，最多 300ms 之内一定落到目标。
+    /* easeOutCubic 收尾，外加一段过冲再收回；k 就是回弹幅度 */
+    function ease(p, k) {
+      if (k <= .02) return 1 - Math.pow(1 - p, 3);
+      const c1 = 1.70158 * k, c3 = c1 + 1;
+      return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2);
+    }
+
+    /* 不用原生 behavior:'smooth' —— 它是 ease-in-out，460px 的前 150ms 只挪 5px，
+       看着像没反应。自己跑 rAF：起步就走，落点带回弹。
        注意 html 上开着 scroll-behavior:smooth，逐帧 scrollTo 会被它再平滑一层，
-       变成一堆互相打断的动画 —— 动画期间先把这条临时关掉，结束后还原。 */
+       动画期间先临时关掉，收尾或被打断时还原。 */
     function glide(to) {
       const from = window.scrollY, dist = to - from;
       if (!dist) { unlock(); return; }
       const el = document.documentElement;
       if (sbSaved === null) { sbSaved = el.style.scrollBehavior; el.style.scrollBehavior = 'auto'; }
-      const dur = Math.min(300, Math.max(160, Math.abs(dist) * .38));
+      const k = bounce();
+      const dur = Math.min(460, Math.max(280, Math.abs(dist) * .5));
       const t0 = performance.now();
       cancelAnimationFrame(raf);
       const step = (t) => {
         const p = Math.min(1, (t - t0) / dur);
-        const e = 1 - Math.pow(1 - p, 3);
-        window.scrollTo(0, from + dist * e);
-        if (p < 1) raf = requestAnimationFrame(step);
-        else { stopGlide(); unlock(); }
+        window.scrollTo(0, from + dist * ease(p, k));
+        if (p < 1) { raf = requestAnimationFrame(step); return; }
+        window.scrollTo(0, to);       // 回弹曲线可能停在 1±ε，收尾对齐
+        stopGlide();
+        unlock();
       };
       raf = requestAnimationFrame(step);
     }
@@ -2307,11 +2286,68 @@ loadPreview();
       }
     }
 
-    function unlock() {
-      busy = false;
+    function unlock() { busy = false; }
+
+    /* 滚轮：攒够距离就翻一整页。passive:false 是为了 preventDefault ——
+       不拦住原生滚动的话，我们动画到 1062，原生又叠一段位移，落点会飘。 */
+    function onWheel(e) {
+      if (document.documentElement.classList.contains('tune-lock')) return;
+      const cs = centers();
+      if (!cs.length) return;
+      const sy = window.scrollY;
+      if (sy > cs[cs.length - 1] + 8) return;   // 已经进入后面的文档，交还原生
+
+      const now = performance.now();
+      if (now - lastWheelAt > QUIET) { acc = 0; fired = false; }
+      lastWheelAt = now;
+
+      // 动画中、或这次手势已经翻过一页：吞掉，别连翻
+      if (busy || fired) { e.preventDefault(); return; }
+
+      acc += e.deltaY;
+      if (Math.abs(acc) < trigger()) return;
+
+      const to = stepOf(acc > 0 ? 1 : -1);
+      if (to == null || Math.abs(to - sy) < MIN_D) { acc = 0; return; }
+
+      fired = true;
+      busy = true;
+      e.preventDefault();
+      glide(to);
     }
 
-    /* 用户自己动手就撒手，别跟滚轮抢 */
+    /* 触摸 / 键盘 / 拖滚动条：没有 wheel 可接，还是走「停手后补齐」 */
+    function snap() {
+      const since = performance.now() - lastUser;
+      const cd = cool();
+      if (since < cd) { timer = setTimeout(snap, cd - since + 20); return; }
+
+      if (busy || !SEC_TOP.length) return;
+      if (document.documentElement.classList.contains('tune-lock')) return;
+
+      // 手指只是轻轻碰了一下，别把整页补走
+      if (touchMoved && Math.abs(touchMoved) < TOUCH_MIN) return;
+
+      const cs = centers();
+      const sy = window.scrollY;
+      if (sy > cs[cs.length - 1]) return;
+
+      /* 只有「两页都看不清」时才动手：只要还有一节主文案留在屏幕里就不打扰 */
+      const limit = snapClear();
+      for (let k = 0; k < COPY_M.length; k++) {
+        const m = COPY_M[k];
+        if (!m.h) continue;
+        const d = (m.top + m.h / 2 - sy - H / 2) / H;
+        if (1.15 - Math.abs(d) * 1.7 >= limit) return;
+      }
+
+      const to = stepOf(dir);
+      if (to == null || Math.abs(to - sy) < MIN_D) return;
+
+      busy = true;
+      glide(to);
+    }
+
     function yield_() {
       const now = performance.now();
       if (lastUser) {
@@ -2323,13 +2359,26 @@ loadPreview();
       stopGlide();
       clearTimeout(timer);
     }
-    window.addEventListener('wheel', yield_, { passive: true });
-    window.addEventListener('touchstart', () => { gap = 0; yield_(); }, { passive: true });
+
+    window.addEventListener('wheel', onWheel, { passive: false });
+
+    window.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      touchFrom = e.touches[0].clientY;
+      touchMoved = 0;
+      gap = 0;
+      yield_();
+    }, { passive: true });
+
+    window.addEventListener('touchmove', (e) => {
+      if (e.touches.length !== 1) return;
+      touchMoved = touchFrom - e.touches[0].clientY;
+    }, { passive: true });
 
     window.addEventListener('scroll', () => {
       const sy = window.scrollY;
       if (sy !== lastSy) { dir = sy > lastSy ? 1 : -1; lastSy = sy; }
-      if (busy) return;      // 补页动画自己会收尾，别插进去重新计时
+      if (busy) return;      // 翻页动画自己会收尾，别插进去重新计时
       clearTimeout(timer);
       timer = setTimeout(snap, IDLE);
     }, { passive: true });
@@ -2442,14 +2491,22 @@ loadPreview();
     <input class="tune-rng" id="rSat" type="range" min="60" max="200" step="2" value="126" aria-label="色彩浓度">
 
     <div class="td-sec">滚动</div>
-    <div class="tune-row"><label for="rSnap">吸附阈值</label><output id="oSnap" for="rSnap">45%</output></div>
+    <div class="tune-row"><label for="rFlip">翻页触发</label><output id="oFlip" for="rFlip">100px</output></div>
+    <input class="tune-rng" id="rFlip" type="range" min="20" max="300" step="10" value="100"
+           aria-label="翻页触发距离" aria-describedby="snapTip">
+
+    <div class="tune-row"><label for="rBounce">回弹幅度</label><output id="oBounce" for="rBounce">60%</output></div>
+    <input class="tune-rng" id="rBounce" type="range" min="0" max="100" step="5" value="60"
+           aria-label="回弹幅度">
+
+    <div class="tune-row"><label for="rSnap">补齐阈值</label><output id="oSnap" for="rSnap">45%</output></div>
     <input class="tune-rng" id="rSnap" type="range" min="0" max="100" step="5" value="45"
-           aria-label="吸附阈值" aria-describedby="snapTip">
+           aria-label="补齐阈值">
   </div>
 
   <footer class="td-ft">
     <p class="tune-tip">遮罩低于 30% 时，标题容易糊在图上。</p>
-    <p class="tune-tip" id="snapTip">吸附阈值：停手时两页都看不全才补到整页。调高更积极，0% 就不管了。</p>
+    <p class="tune-tip" id="snapTip">翻页触发越小越灵敏；回弹 0% 直接停住；补齐阈值管触摸和键盘。</p>
     <button class="tune-reset" id="tuneReset" type="button">恢复默认</button>
   </footer>
 </aside>
@@ -2460,7 +2517,7 @@ loadPreview();
   var sm = matchMedia('(max-width: 820px)').matches;
 
   // 手机屏小，同样的模糊半径会糊成一片雾，默认收一档
-  var DEF = { blur: sm ? 20 : 30, scrim: 64, paper: 16, sat: 126, snap: 45 };
+  var DEF = { blur: sm ? 20 : 30, scrim: 64, paper: 16, sat: 126, snap: 45, flip: 100, bounce: 60 };
 
   // 预设四组，与按钮顺序一致（只管背景四项，滚动参数保持用户自己的选择）
   var PRESETS = [
@@ -2474,7 +2531,7 @@ loadPreview();
   try {
     var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (saved && typeof saved === 'object') {
-      ['blur', 'scrim', 'paper', 'sat', 'snap'].forEach(function (k) {
+      ['blur', 'scrim', 'paper', 'sat', 'snap', 'flip', 'bounce'].forEach(function (k) {
         if (typeof saved[k] === 'number' && isFinite(saved[k])) P[k] = saved[k];
       });
     }
@@ -2482,10 +2539,12 @@ loadPreview();
 
   var $ = function (id) { return document.getElementById(id); };
   var R = {
-    blur: $('rBlur'), scrim: $('rScrim'), paper: $('rPaper'), sat: $('rSat'), snap: $('rSnap')
+    blur: $('rBlur'), scrim: $('rScrim'), paper: $('rPaper'), sat: $('rSat'),
+    snap: $('rSnap'), flip: $('rFlip'), bounce: $('rBounce')
   };
   var O = {
-    blur: $('oBlur'), scrim: $('oScrim'), paper: $('oPaper'), sat: $('oSat'), snap: $('oSnap')
+    blur: $('oBlur'), scrim: $('oScrim'), paper: $('oPaper'), sat: $('oSat'),
+    snap: $('oSnap'), flip: $('oFlip'), bounce: $('oBounce')
   };
   var pbtns = [].slice.call(document.querySelectorAll('.td-p'));
 
@@ -2506,12 +2565,16 @@ loadPreview();
     root.style.setProperty('--bg-sat', P.sat + '%');
     /* 吸附脚本从 CSS 变量取，不跟这里共享闭包；改完立刻生效 */
     root.style.setProperty('--snap-clear', (P.snap / 100).toFixed(2));
+    root.style.setProperty('--flip-trigger', P.flip + 'px');
+    root.style.setProperty('--flip-bounce', (P.bounce / 100).toFixed(2));
 
     O.blur.textContent = P.blur + 'px';
     O.scrim.textContent = P.scrim + '%';
     O.paper.textContent = P.paper + '%';
     O.sat.textContent = P.sat + '%';
     O.snap.textContent = P.snap + '%';
+    O.flip.textContent = P.flip + 'px';
+    O.bounce.textContent = P.bounce + '%';
 
     markPreset();
   }
