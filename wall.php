@@ -192,8 +192,38 @@ header('Cache-Control: no-cache, must-revalidate');
   @keyframes shimmer { from { background-position: 140% 0; } to { background-position: -40% 0; } }
 
   .feed-end { text-align: center; color: var(--muted); font-size: 13px; padding: 26px 0 6px; display: flex; align-items: center; justify-content: center; gap: 9px; }
-  .feed-end .ring { width: 15px; height: 15px; border: 2px solid rgba(255,255,255,.18); border-top-color: var(--acc); border-radius: 50%; animation: spin .7s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* From Uiverse.io by fanishah - https://uiverse.io/fanishah/dull-vampirebat-56
+     MIT License, Copyright (c) fanishah (fattah)
+     原版是整屏绝对居中（.loader 带 top/left 50% + translate），这里改成行内 flex，
+     否则会脱离加载提示跑到页面中央；柱子按 10×70 等比缩到 4×28 适配提示行高度。
+     8 根依次延迟 0.1~0.8s、scaleY(.1→1→.1)、红→黄绿→透明的关键帧与时长全部保持原样。
+     原类名 .loader / .bar / .barN 太通用，统一加 wpldr 前缀作用域化。 */
+  .wpldr { display: inline-flex; align-items: flex-end; gap: 3px; height: 28px; }
+  .wpldr i {
+    width: 4px; height: 28px; display: block;
+    background: hsl(0, 100%, 50%);
+    transform-origin: bottom center;
+    border-top-right-radius: 8px;
+    border-top-left-radius: 8px;
+    animation: wpldrPulse 1.2s linear infinite;
+  }
+  .wpldr i:nth-child(1) { animation-delay: .1s; }
+  .wpldr i:nth-child(2) { animation-delay: .2s; }
+  .wpldr i:nth-child(3) { animation-delay: .3s; }
+  .wpldr i:nth-child(4) { animation-delay: .4s; }
+  .wpldr i:nth-child(5) { animation-delay: .5s; }
+  .wpldr i:nth-child(6) { animation-delay: .6s; }
+  .wpldr i:nth-child(7) { animation-delay: .7s; }
+  .wpldr i:nth-child(8) { animation-delay: .8s; }
+  @keyframes wpldrPulse {
+    0%   { transform: scaleY(.1); }
+    50%  { transform: scaleY(1); background: yellowgreen; }
+    100% { transform: scaleY(.1); background: transparent; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .wpldr i { animation: none; transform: scaleY(.35); opacity: .6; }
+  }
 
   .empty { text-align: center; padding: 90px 20px; color: var(--muted); }
   .empty h3 { color: var(--txt); font-size: 16px; margin-bottom: 8px; }
@@ -656,6 +686,13 @@ const $ = (id) => document.getElementById(id);
 const grid = $('grid');
 const feedEnd = $('feedEnd');
 
+// 加载动效：8 根柱子依次呼吸（Uiverse dull-vampirebat-56，见上方 CSS 注释）
+const FEED_SPIN = '<span class="wpldr" aria-hidden="true">' + '<i></i>'.repeat(8) + '</span>';
+
+// 已取回但尚未渲染的下一页（预加载结果），{ gen, page, data }
+let pre = null;       // { gen, page, data } 已取回、待渲染
+let preTask = null;   // { gen, page, p }   正在飞的预取，避免同一页请求两次
+
 // ============================================================
 // 小工具
 // ============================================================
@@ -806,16 +843,71 @@ async function reload(keepScroll) {
   S.total = 0;
   S.items = [];
   S.keys.clear();
+  pre = null;
+  preTask = null;
   CARDS.base = 0;
   CARDS.i = 0;
   grid.innerHTML = '';
   showSkeletons(18);
   feedEnd.style.display = 'flex';
-  feedEnd.innerHTML = '<span class="ring"></span>正在加载…';
+  feedEnd.innerHTML = FEED_SPIN + '正在加载…';
   if (!keepScroll) window.scrollTo({ top: 0, behavior: 'auto' });
 
   await loadMore(gen);
   if (S.mode === 'cards' && gen === S.generations) renderCards();
+}
+
+// ============================================================
+// 预加载：滚到底之前先把下一页的数据和头几张图拉回来
+// ============================================================
+/** 统一的列表请求串，预取和正式加载必须完全一致才能复用缓存 */
+function listQuery(page) {
+  const q = new URLSearchParams({
+    mode: 'chevereto',
+    action: 'list',
+    format: 'json',
+    page: String(page),
+    per_page: String(PER_PAGE),
+    sort: 'random',
+    seed: String(S.seed),
+  });
+  if (S.album) q.set('album', S.album);
+  if (S.orientation) q.set('orientation', S.orientation);
+  return q;
+}
+
+/** 预热浏览器缓存：下一页头几张提前下载并解码，滚到时直接出图而不是先白框 */
+function warmupTiles(items) {
+  (items || []).slice(0, 6).forEach(it => {
+    if (!it.md) return;
+    const im = new Image();
+    im.decoding = 'async';
+    im.src = it.md;
+  });
+}
+
+/** 取下一页备用。gen 对不上就丢弃，避免切换相册后旧结果回填 */
+function prefetchNext() {
+  if (S.loading || S.page >= S.pages) return;
+  const page = S.page + 1;
+  const gen = S.generations;
+  if (pre && pre.gen === gen && pre.page === page) return;
+  if (preTask && preTask.gen === gen && preTask.page === page) return;
+
+  const task = (async () => {
+    const r = await fetch(`${API}?${listQuery(page)}`);
+    if (gen !== S.generations) return null;
+    const d = await r.json();
+    if (d.error) return null;
+    pre = { gen, page, data: d };
+    warmupTiles(d.items);
+    return d;
+  })().catch(() => null).finally(() => {
+    // 只有自己还是当前任务时才清，避免把后来者顶掉
+    if (preTask && preTask.task === task) preTask = null;
+  });
+
+  preTask = { gen, page, task };
 }
 
 async function loadMore(gen) {
@@ -824,21 +916,21 @@ async function loadMore(gen) {
 
   S.loading = true;
   const nextPage = S.page + 1;
-  const q = new URLSearchParams({
-    mode: 'chevereto',
-    action: 'list',
-    format: 'json',
-    page: String(nextPage),
-    per_page: String(PER_PAGE),
-    sort: 'random',
-    seed: String(S.seed),
-  });
-  if (S.album) q.set('album', S.album);
-  if (S.orientation) q.set('orientation', S.orientation);
-
+  let ok = false;
   try {
-    const r = await fetch(`${API}?${q}`, { cache: 'no-store' });
-    const d = await r.json();
+    let d = null;
+    // 命中已取回的页：零等待；命中正在飞的预取：等它，绝不重复请求同一页
+    if (pre && pre.gen === S.generations && pre.page === nextPage) {
+      d = pre.data;
+      pre = null;
+    } else if (preTask && preTask.gen === S.generations && preTask.page === nextPage) {
+      d = await preTask.task;
+      pre = null;
+    }
+    if (!d) {
+      const r = await fetch(`${API}?${listQuery(nextPage)}`, { cache: 'no-store' });
+      d = await r.json();
+    }
     if (gen !== undefined && gen !== S.generations) return; // 已切换筛选，丢弃
     if (d.error) throw new Error(d.message || '接口返回错误');
 
@@ -856,6 +948,7 @@ async function loadMore(gen) {
 
     // 翻页模式若正显示，刷新当前页显示（首次进入时当前图可能还是旧的）
     if (S.mode === 'flip') flipRefresh();
+    ok = true;
   } catch (e) {
     if (gen !== undefined && gen !== S.generations) return;
     feedEnd.innerHTML = `加载失败：${escapeHtml(e.message)} —— 稍后重试或换个相册`;
@@ -865,6 +958,14 @@ async function loadMore(gen) {
   } finally {
     S.loading = false;
     armBootExit();          // 首屏已出图就撤遮罩；后续加载更多时这里已 no-op
+  }
+
+  // 一页落地就接着备下一页，用户滚到时数据已在手上
+  if (ok) {
+    prefetchNext();
+    // 补检查必须等瀑布流的 measure 跑完（它在 rAF 里设置 grid-row-end），
+    // 否则此刻格子还没撑开高度，feedEnd 会被误判成"已贴底"而连锁拉满整页
+    setTimeout(() => armNearCheck(FILL_PX), 350);
   }
 }
 
@@ -882,7 +983,7 @@ function endFeed() {
     feedEnd.innerHTML = `— 已经到底了，共 ${S.items.length} 张 —`;
   } else {
     feedEnd.style.display = 'flex';
-    feedEnd.innerHTML = '<span class="ring"></span>继续下拉加载更多…';
+    feedEnd.innerHTML = FEED_SPIN + '继续下拉加载更多…';
   }
 }
 
@@ -912,7 +1013,7 @@ function renderTiles(items) {
   grid.querySelectorAll('.skel').forEach(el => el.remove());
 
   const frag = document.createDocumentFragment();
-  items.forEach((it) => {
+  items.forEach((it, idx) => {
     const ar = (it.w && it.h) ? (it.w / it.h) : 1.6;
     const fig = document.createElement('figure');
     fig.className = 'tile';
@@ -921,10 +1022,14 @@ function renderTiles(items) {
     fig.style.aspectRatio = ar;   // 先占位，避免图片加载后跳动
 
     const img = document.createElement('img');
+    // 这里必须用 md：chevereto 的 .th. 变体是 320×320 方形裁切，会切掉两侧
+    // 构图；md 保持原比例（如 500×281）。首页光场底纹用 th 无妨，那是纯色块。
     img.src = it.md;
     img.alt = it.name || '壁纸';
     img.loading = 'lazy';
     img.decoding = 'async';
+    // 首屏前几张提高优先级，其余降到底，把带宽让给可视区
+    img.fetchPriority = idx < 4 ? 'high' : 'low';
     img.addEventListener('load', () => { img.classList.add('loaded'); measure(fig); });
     img.addEventListener('error', () => { fig.style.display = 'none'; });
 
@@ -947,9 +1052,11 @@ function renderTiles(items) {
     fig.addEventListener('click', () => openLightbox(it));
     frag.appendChild(fig);
   });
-  grid.appendChild(frag);
-
+  // 必须在 appendChild 之前取快照：DocumentFragment 的子节点会被全部转移进 grid，
+  // 之后再读 frag.children 得到的是空数组，新格子就永远不跑 measure()，
+  // 高度塌成 grid-auto-rows 的 4px，整页高度失真（表现为滚不到底、无限拉页）
   const added = Array.from(frag.children);
+  grid.appendChild(frag);
   requestAnimationFrame(() => added.forEach(measure));
 }
 
@@ -973,14 +1080,31 @@ window.addEventListener('resize', () => {
 });
 
 // ============================================================
-// 无限滚动
+// 无限滚动（含预加载）
 // ============================================================
-const io = new IntersectionObserver((entries) => {
-  if (entries.some(e => e.isIntersecting)) {
-    if (!S.loading && S.page < S.pages && S.mode === 'wall') loadMore(S.generations);
-  }
-}, { rootMargin: '700px 0px' });
-io.observe(feedEnd);
+// 不用 IntersectionObserver：它只在「相交状态发生变化」时回调，
+// 一旦加载提示长时间停在触发区内（内容没撑开、或某次加载前就已在区内），
+// 状态不再变化，就再也不会触发，表现为「滚到底不动了」。
+// 改成按滚动位置判断 + rAF 去重，逻辑单一且可复现。
+const PRELOAD_PX = 1400;       // 滚动时：距底部还有约 1.7 屏就开始取下一页
+const FILL_PX = 180;           // 加载完成后的补检查：只有真正贴底才继续，避免连锁拉满
+let nearTick = 0;
+
+function nearEnd(limit) {
+  if (S.loading || S.page >= S.pages || S.mode !== 'wall') return false;
+  return feedEnd.getBoundingClientRect().top < window.innerHeight + limit;
+}
+
+function armNearCheck(limit) {
+  if (nearTick) return;
+  const lim = (limit === undefined) ? PRELOAD_PX : limit;
+  nearTick = requestAnimationFrame(() => {
+    nearTick = 0;
+    if (nearEnd(lim)) loadMore(S.generations);
+  });
+}
+
+window.addEventListener('scroll', () => armNearCheck(), { passive: true });
 
 // ============================================================
 // 下载 & 设为壁纸
