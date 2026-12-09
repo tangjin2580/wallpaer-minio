@@ -37,8 +37,27 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') {
 $minio = [
     'endpoint'   => 'http://192.168.31.5:9000',
     'bucket'     => 'picture',
-    'public_api' => 'http://tangjn.cn:9999/image.php',
+    // 实际值在下方按当前访问协议/域名动态覆盖，这里只作兜底
+    'public_api' => 'https://tangjn.cn/image.php',
 ];
+
+// 对外图片代理地址：跟随当前访问的协议与域名（局域网 LAN IP、公网域名都正常）。
+// 反代后端只看到 HTTP，优先用 X-Forwarded-Proto；没传时按「无端口公网域名」兜底判 HTTPS，
+// 避免 HTTPS 页面拿到 http://域名:9999 后被浏览器自动升级成 https://域名:9999 而握手失败。
+$fwd_proto = $_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '';
+if ($fwd_proto !== '') {
+    $pub_scheme = strtolower(trim(explode(',', $fwd_proto)[0]));
+} else {
+    $pub_scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+}
+$pub_host = $_SERVER['HTTP_HOST'] ?? 'tangjn.cn';
+if ($pub_scheme === 'http'
+    && strpos($pub_host, ':') === false
+    && strtolower($pub_host) !== 'localhost'
+    && !preg_match('/^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/', $pub_host)) {
+    $pub_scheme = 'https';
+}
+$minio['public_api'] = $pub_scheme . '://' . $pub_host . '/image.php';
 
 $cache_file        = __DIR__ . '/cache/wallpaper_list_cache.json';
 $orient_cache_file = __DIR__ . '/cache/wallpaper_orient_cache.json';
@@ -658,15 +677,8 @@ if ($action_param === 'list') {
     $offset = ($page - 1) * $per_page;
     $slice  = array_slice($list, $offset, $per_page);
 
-    // 图片地址：跟随「当前访问的 host」，局域网用 LAN IP、外网用域名都正常
-    $fwd_proto = $_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '';
-    if ($fwd_proto !== '') {
-        $scheme = strtolower(trim(explode(',', $fwd_proto)[0]));
-    } else {
-        $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-    }
-    $host     = $_SERVER['HTTP_HOST'] ?? 'tangjn.xyz:9999';
-    $img_base = $scheme . '://' . $host . '/image.php?key=';
+    // 图片地址复用顶部算好的 public_api，保证列表/JSON/浏览页三处协议一致
+    $img_base = $minio['public_api'] . '?key=';
 
     $items = [];
     foreach ($slice as $it) {
