@@ -1,0 +1,35 @@
+services:
+  chevereto:
+    image: chevereto/chevereto:latest
+    container_name: chevereto
+    restart: always
+    ports:
+      - "7788:80"
+    networks:
+      - 1panel-network
+    volumes:
+      # 上传图片目录（日期分类，如 2026/03/18/）
+      - /data/chevereto/images:/var/www/html/images
+      # 用户头像/背景图目录
+      - /data/chevereto/images/_assets/content/images/users:/var/www/html/content/images/users
+    environment:
+      # 数据库连接
+      CHEVERETO_DB_HOST: 1Panel-mysql-q2zM
+      CHEVERETO_DB_PORT: "3306"
+      CHEVERETO_DB_USER: chevereto
+      # 密码不入库：写在同目录 .env（见 .env.example），未设置时 compose 会直接报错
+      CHEVERETO_DB_PASS: ${CHEVERETO_DB_PASS:?请先在同目录 .env 里设置 CHEVERETO_DB_PASS}
+      CHEVERETO_DB_NAME: chevereto
+      # 运行时配置
+      CHEVERETO_ERROR_LOG: /dev/stderr
+      CHEVERETO_MAX_EXECUTION_TIME_SECONDS: "30"
+      CHEVERETO_MAX_MEMORY_SIZE: 1G
+      CHEVERETO_MAX_POST_SIZE: 64M
+      CHEVERETO_MAX_UPLOAD_FILE_SIZE: 64M
+      CHEVERETO_SERVICING: docker
+      CHEVERETO_SESSION_SAVE_HANDLER: files
+      CHEVERETO_SESSION_SAVE_PATH: /tmp
+
+networks:
+  1panel-network:
+    external: true

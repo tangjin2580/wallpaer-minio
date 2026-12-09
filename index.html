@@ -1,0 +1,1966 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>图荒了？抽张壁纸 · 随机壁纸服务</title>
+<meta name="description" content="自建随机壁纸库：1080p / 2k / 4k / 带鱼屏，三种浏览方式，默认 16:9 裁剪，直出图片接口。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.92em' font-size='88'%3E%F0%9F%96%BC%3C/text%3E%3C/svg%3E">
+<style>
+  /* ================= 纸 · 墨 · 基础 ================= */
+  :root {
+    --ink: #2b2233;
+    --bg: #fbf4ea;
+    --paper: #fbf4ea;
+    --paper-2: #faf6ee;
+    --line: rgba(43,34,51,.14);
+    --line-2: rgba(43,34,51,.24);
+    --card: rgba(255,255,255,.66);
+    --accent: #3d55cc;
+    --accent-2: #9b7bd4;
+    --code-bg: #f1ecdf;
+    --method-get: #2c7a52;
+    --param: #a8447d;
+    --value: #2b7a6b;
+    --chip: #f1ece1;
+    --serif: "Instrument Serif", "Didot", "Bodoni 72", "Songti SC", "Noto Serif SC", "Source Han Serif SC", Georgia, "Times New Roman", serif;
+    color-scheme: light;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html { scroll-behavior: smooth; scroll-padding-top: env(safe-area-inset-top, 0px); }
+  body {
+    background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    overflow-x: hidden; touch-action: pan-y; -webkit-user-select: none; user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  [id] { scroll-margin-top: 24px; }
+  button { font: inherit; color: inherit; }
+
+  /* ================= 光场画布 ================= */
+  #gl { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; cursor: grab; display: block; }
+  body.drag #gl, body.drag { cursor: grabbing; }
+  body.no-gl { background: linear-gradient(160deg, #fdf3e6, #eef0fb 55%, #fbeef1); }
+  body.no-gl #gl { display: none; }
+
+  /* ================= 叙事段落 ================= */
+  section.hero-sec {
+    position: relative; min-height: 112vh; display: flex; align-items: center;
+    padding: 0 7vw; overflow: hidden; z-index: 1; pointer-events: none;
+  }
+  /* 文案压在花瓣之上：花是背景装饰，不能被它盖住正文（窄屏尤其明显） */
+  .copy { max-width: 34rem; will-change: transform, opacity; position: relative; z-index: 2; }
+  section.hero-sec.r { justify-content: flex-end; text-align: right; }
+  h1, h2 { font-family: var(--serif); font-weight: 400; line-height: .94; letter-spacing: -.02em; }
+  /* 中文标题按「字数」定量：全角字宽≈1em，.copy 上限 544px，最长 6 字须 < 544 */
+  h1 { font-size: clamp(2.8rem, 7vw, 6.2rem); }
+  h2 { font-size: clamp(2.5rem, 6vw, 5.4rem); }
+  /* 这屏是「1080p、2k、4k」这种混合全半角的长串，按 6vw 会挤成三行 */
+  #s2 h2 { font-size: clamp(2.3rem, 5.3vw, 4.7rem); }
+  h1 i, h2 i { font-style: italic; }
+  .copy p {
+    margin-top: 1.5rem; font-size: 1.06rem; line-height: 1.68; max-width: 27rem;
+    font-weight: 400; color: color-mix(in srgb, var(--ink) 84%, transparent);
+    text-shadow: 0 1px 16px rgba(251,244,234,.6);
+  }
+  h1, h2 { text-shadow: 0 2px 30px rgba(251,244,234,.45); }
+  section.r .copy p { margin-left: auto; }
+  .copy b { font-weight: 600; }
+
+  .cta { margin-top: 2rem; display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; pointer-events: auto; }
+  .btn-line {
+    display: inline-flex; align-items: center; gap: .45rem;
+    font-size: .95rem; font-weight: 500; padding: .62rem 1.25rem; border-radius: 99px;
+    border: 1.5px solid var(--ink); background: transparent; color: var(--ink);
+    cursor: pointer; transition: background .3s, color .3s; text-decoration: none;
+  }
+  .btn-line:hover { background: var(--ink); color: var(--bg); text-decoration: none; }
+  .btn-line small { font-size: .8rem; opacity: .6; }
+
+  /* 花瓣 */
+  .fw { position: absolute; pointer-events: none; z-index: 1; }
+  .fw svg { width: 100%; height: auto; overflow: visible; display: block; will-change: transform, filter; }
+  .fw .pt { pointer-events: auto; cursor: pointer; }
+  #bf {
+    position: fixed; left: 0; top: 0; width: 84px; height: 84px; z-index: 3;
+    pointer-events: none; will-change: transform; opacity: .92;
+  }
+  nav.dots {
+    position: fixed; right: max(1.1rem, env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-50%);
+    z-index: 4; display: flex; flex-direction: column; gap: 14px;
+  }
+  nav.dots button {
+    width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--ink);
+    background: transparent; padding: 0; cursor: pointer; transition: background .3s, transform .3s;
+  }
+  nav.dots button.on { background: var(--ink); transform: scale(1.35); }
+  nav.dots button:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+  #hint {
+    position: fixed; left: 50%; bottom: calc(1.4rem + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%); z-index: 4; font-size: .86rem; opacity: .72;
+    transition: opacity .8s; white-space: nowrap; pointer-events: none;
+    color: var(--ink); mix-blend-mode: multiply;
+  }
+
+  /* ================= API 示例（纸面升起） ================= */
+  section.api-doc {
+    position: relative; z-index: 6; background: var(--paper-2);
+    border-radius: 30px 30px 0 0; box-shadow: 0 -30px 80px rgba(43,34,51,.10);
+    padding: 0 clamp(16px, 4vw, 40px) 40px; min-height: 100vh;
+  }
+  .api-inner { max-width: 980px; margin: 0 auto; }
+  .api-head { padding: 68px 0 16px; }
+  .kicker { font-family: var(--serif); font-size: 12px; letter-spacing: .38em; text-transform: uppercase; color: var(--muted, #7d766a); }
+  .api-head h2 { font-size: clamp(30px, 4.4vw, 48px); line-height: 1.12; margin: 12px 0 14px; }
+  .api-head p { color: #6f6a62; font-size: 14.5px; max-width: 46em; }
+  .api-nav {
+    position: sticky; top: 0; z-index: 20; display: flex; gap: 6px; overflow-x: auto;
+    padding: 12px 0 14px; margin-bottom: 12px; scrollbar-width: none;
+    background: linear-gradient(180deg, rgba(250,246,238,.97) 62%, rgba(250,246,238,0));
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  }
+  .api-nav::-webkit-scrollbar { display: none; }
+  .api-nav a { flex: none; font-size: 12.5px; padding: 7px 13px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink); white-space: nowrap; }
+  .api-nav a:hover { background: var(--ink); color: var(--paper); border-color: var(--ink); text-decoration: none; }
+
+  /* ---- 卡片 ---- */
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 30px; margin-bottom: 18px;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 1px 0 rgba(255,255,255,.9) inset, 0 22px 50px -42px rgba(35,32,27,.55);
+    user-select: text; -webkit-user-select: text;
+  }
+  .card h2 {
+    font-family: var(--serif); font-weight: 400; font-size: 23px; letter-spacing: .005em;
+    margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+  .card h2 .h2-link { margin-left: auto; font-size: 12.5px; font-weight: 500; color: var(--accent); white-space: nowrap; font-family: -apple-system, "PingFang SC", sans-serif; }
+  .card h3 { font-size: 14.5px; font-weight: 650; margin: 20px 0 8px; color: var(--ink); }
+  p.note { color: #6f6a62; font-size: 13.5px; }
+
+  .endpoint {
+    display: flex; align-items: center; gap: 10px; background: var(--code-bg);
+    border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin-bottom: 9px;
+    font-family: "SF Mono", Monaco, monospace; font-size: 12.5px; overflow-x: auto;
+  }
+  .method { color: var(--method-get); font-weight: 700; min-width: 34px; letter-spacing: .04em; }
+  .path { color: var(--ink); }
+  .param { color: var(--param); }
+  .eq { color: #8b8478; }
+  .val { color: var(--value); }
+
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13.5px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: rgba(35,32,27,.035); font-size: 11px; font-weight: 600; color: #6f6a62; text-transform: uppercase; letter-spacing: .1em; }
+  td:first-child { font-family: "SF Mono", Monaco, monospace; color: var(--param); }
+  td:nth-child(2) { color: #4b463d; }
+  tr:last-child td { border-bottom: none; }
+
+  code { background: var(--code-bg); padding: 2px 6px; border-radius: 5px; font-family: "SF Mono", Monaco, monospace; font-size: 12px; border: 1px solid var(--line); color: var(--ink); }
+  pre {
+    background: #2b2233; color: #f2e9dc; padding: 16px 18px; border-radius: 12px; overflow-x: auto;
+    font-size: 12.5px; line-height: 1.75; margin: 10px 0; font-family: "SF Mono", Monaco, monospace;
+  }
+  pre code { background: none; border: none; padding: 0; color: inherit; font-size: inherit; }
+  .tip { background: rgba(232,160,96,.15); border-left: 3px solid #d98a4a; padding: 11px 14px; border-radius: 8px; font-size: 13px; color: #4b463d; margin: 12px 0; }
+
+  /* ---- 实时预览 ---- */
+  .preview-wrap { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; }
+  @media (max-width: 720px) { .preview-wrap { grid-template-columns: 1fr; } }
+  .preview-box { position: relative; background: #211e1a; border-radius: 14px; overflow: hidden; min-height: 300px; display: flex; align-items: center; justify-content: center; }
+  .preview-box img { width: 100%; height: 100%; max-height: 460px; object-fit: contain; display: block; cursor: pointer; }
+  .preview-meta { position: absolute; left: 10px; bottom: 10px; background: rgba(18,16,13,.62); color: #fff; padding: 6px 10px; border-radius: 7px; font-size: 12px; backdrop-filter: blur(4px); }
+  .dl-fab {
+    position: absolute; top: 10px; right: 10px; display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(18,16,13,.62); color: #fff; border: none; border-radius: 999px; padding: 8px 13px;
+    cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 600; backdrop-filter: blur(4px); transition: .15s;
+  }
+  .dl-fab:hover { background: var(--ink); }
+  .dl-fab:disabled { opacity: .45; cursor: default; }
+  .spinner { width: 32px; height: 32px; border: 2px solid rgba(255,255,255,.25); border-top-color: #fff; border-radius: 50%; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .controls { display: flex; flex-direction: column; gap: 12px; }
+  .ctrl-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+  select, .btn { font: inherit; border-radius: 999px; border: 1px solid var(--line-2); padding: 8px 14px; background: rgba(255,255,255,.72); color: var(--ink); cursor: pointer; }
+  select { min-width: 200px; }
+  .btn { background: var(--ink); color: var(--paper); border-color: var(--ink); font-weight: 650; }
+  .btn:hover { filter: brightness(1.14); }
+  .btn.ghost { background: rgba(255,255,255,.72); color: var(--ink); border-color: var(--line-2); }
+  .btn.ghost:hover { background: #fff; }
+  .seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 999px; overflow: hidden; background: rgba(255,255,255,.62); }
+  .seg button { border: none; background: transparent; color: #6f6a62; padding: 7px 13px; cursor: pointer; font: inherit; font-size: 13px; }
+  .seg button.active { background: var(--ink); color: var(--paper); }
+
+  /* ---- 相册 ---- */
+  .album-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .album-count { color: #6f6a62; font-size: 12.5px; }
+  .album-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .album-card { border: 1px solid var(--line); border-radius: 12px; padding: 14px; cursor: pointer; transition: .18s; background: rgba(255,255,255,.55); }
+  .album-card:hover { border-color: var(--ink); transform: translateY(-2px); background: #fff; }
+  .album-card.active { border-color: var(--ink); background: #fff; }
+  .album-name { font-weight: 650; font-size: 13.5px; margin-bottom: 4px; word-break: break-all; }
+  .album-sub { color: #6f6a62; font-size: 12px; }
+  .album-card .tag { display: inline-block; margin-top: 6px; font-size: 11px; color: var(--accent-2); }
+  .state { color: #6f6a62; font-size: 13px; padding: 8px 0; }
+
+  /* ---- 本机代理 ---- */
+  .agent-pill { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; line-height: 1; padding: 6px 11px; border-radius: 999px; border: 1px solid var(--line); color: #6f6a62; background: var(--code-bg); }
+  .agent-pill::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #6f6a62; flex: none; }
+  .agent-pill[data-state="online"] { color: #1d6b43; border-color: rgba(29,107,67,.3); background: rgba(44,122,82,.1); }
+  .agent-pill[data-state="online"]::before { background: #2c7a52; }
+  .agent-pill[data-state="offline"] { color: #9a3a24; border-color: rgba(154,58,36,.28); background: rgba(200,80,50,.08); }
+  .agent-pill[data-state="offline"]::before { background: #c85032; }
+  .agent-url { font-family: "SF Mono", Monaco, monospace; font-size: 12.5px; padding: 8px 12px; min-width: 220px; max-width: 320px; border: 1px solid var(--line-2); border-radius: 999px; background: rgba(255,255,255,.7); color: var(--ink); }
+  .setlog { font-size: 12.5px; margin-top: 8px; min-height: 18px; color: #6f6a62; word-break: break-word; }
+  .setlog.ok { color: #1d6b43; }
+  .setlog.err { color: #9a3a24; }
+  .ctrl-row .btn[disabled] { opacity: .45; cursor: not-allowed; }
+
+  .agent-guide { display: none; margin-top: 10px; padding: 16px 18px; border-radius: 14px; border: 1px solid rgba(200,80,50,.24); background: rgba(200,80,50,.06); }
+  .agent-guide.show { display: block; }
+  .agent-guide h4 { margin: 0 0 8px; font-size: 14px; font-weight: 650; color: var(--ink); }
+  .agent-guide p { margin: 0 0 10px; font-size: 13px; color: #6f6a62; line-height: 1.7; }
+  .agent-guide .steps { margin: 0 0 10px; padding-left: 18px; font-size: 13px; color: var(--ink); line-height: 1.85; }
+  .cmdbox { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0 10px; }
+  .cmdbox code { flex: 1 1 260px; font-family: "SF Mono", Monaco, monospace; font-size: 12.5px; padding: 9px 11px; border-radius: 9px; background: var(--code-bg); border: 1px solid var(--line); color: var(--ink); word-break: break-all; }
+  .cmdbox .btn { padding: 7px 12px; font-size: 12.5px; }
+  .guide-fallback { font-size: 12.5px; color: #6f6a62; border-top: 1px dashed var(--line-2); padding-top: 10px; margin-top: 4px; }
+
+  .dl-hero { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 10px 0 12px; }
+  .dl-hero .btn { padding: 11px 20px; font-size: 14px; text-decoration: none; }
+  .dl-hero .btn:hover { text-decoration: none; }
+  .dl-hero .note { font-size: 12.5px; }
+
+  details.gate { margin: 10px 0; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: rgba(255,255,255,.5); }
+  details.gate summary { cursor: pointer; font-size: 12.5px; color: #6f6a62; }
+  details.gate[open] summary { margin-bottom: 8px; font-weight: 650; }
+  details.gate .note { margin: 6px 0; line-height: 1.75; }
+
+  footer { text-align: center; margin-top: 34px; color: #6f6a62; font-size: 12.5px; letter-spacing: .04em; }
+  footer p { border-top: 1px solid var(--line); padding-top: 22px; }
+
+
+  /* ================= 顶部导航（滚动时彩虹下划线 / logo 收缩） ================= */
+  nav.topbar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 40;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 13px clamp(16px, 5vw, 64px);
+    background: color-mix(in srgb, var(--bg) 46%, transparent);
+    backdrop-filter: blur(12px) saturate(1.25);
+    -webkit-backdrop-filter: blur(12px) saturate(1.25);
+    pointer-events: auto;
+  }
+  /* 底边 = 滚动进度条：彩虹色，长度按「翻到第几屏」推进；
+     用 clip-path 揭幕而不是 scaleX，色带才不会随进度被压扁 */
+  nav.topbar::after {
+    content: ''; position: absolute; left: 0; bottom: 0; height: 2px; width: 100%;
+    background: linear-gradient(90deg,
+      #e2603f 0%, #e8a13c 14%, #d9c24a 28%,
+      #4fae74 45%, #3d8fd0 62%, #6a5bc4 80%, #c05a9a 100%);
+    clip-path: inset(0 var(--spc, 100%) 0 0);
+    /* 进度条自己渐显，不用等 scrolled 阈值，避免「突然冒出 17%」 */
+    opacity: var(--bar-o, 0);
+  }
+
+  .logo {
+    font-family: var(--serif); font-weight: 400; font-size: 1.42rem; letter-spacing: .01em;
+    display: inline-block; color: transparent; white-space: nowrap; text-decoration: none;
+    background: linear-gradient(102deg, #8f2f1c, #4a2a90 52%, #0f5478);
+    -webkit-background-clip: text; background-clip: text;
+    will-change: font-size;
+  }
+  .logo:hover { text-decoration: none; filter: saturate(1.15); }
+  .logo span { font-style: italic; }
+
+  nav.topbar ul { display: flex; align-items: center; gap: clamp(10px, 1.6vw, 22px); padding: 0; margin: 0; }
+  nav.topbar li { list-style: none; }
+  nav.topbar li a {
+    position: relative; font-size: .86rem; color: color-mix(in srgb, var(--ink) 78%, transparent);
+    text-decoration: none; padding-bottom: 2px; transition: color .25s;
+  }
+  nav.topbar li a::after {
+    content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px;
+    background: #5EB0E5; transform: scaleX(0); transform-origin: left; transition: transform .35s ease;
+  }
+  nav.topbar li a:hover { color: var(--ink); text-decoration: none; }
+  nav.topbar li a:hover::after { transform: scaleX(1); }
+
+  @supports (animation-timeline: scroll()) {
+    @keyframes logo-shrink { from { font-size: 1.42rem; letter-spacing: .01em; } to { font-size: 1.06rem; letter-spacing: .05em; opacity: .82; } }
+    .logo { animation: logo-shrink linear both; animation-timeline: scroll(root); animation-range: 0 38vh; }
+  }
+
+  @media (max-width: 560px) {
+    .logo { font-size: 1.18rem; }
+    nav.topbar li a { font-size: .76rem; }
+    /* 四种浏览方式一个都不能少：窄屏改为可横滑，而不是隐藏 */
+    nav.topbar li.hide-sm { display: block; }
+    nav.topbar ul {
+      gap: 9px; overflow-x: auto; scrollbar-width: none;
+      -webkit-overflow-scrolling: touch; max-width: 64vw;
+    }
+    nav.topbar ul::-webkit-scrollbar { display: none; }
+  }
+
+  /* 固定导航占位：站内锚点 + sticky 目录避让 */
+  section.api-doc { scroll-margin-top: 56px; }
+  .api-nav { top: 52px; }
+
+  @media (max-width: 820px) {
+    section.hero-sec { min-height: 100vh; padding: 72px 6vw 0; }
+    nav.dots { display: none; }
+    #bf { width: 64px; height: 64px; }
+    .copy p { font-size: .98rem; }
+  }
+  @media (max-width: 600px) {
+    section.api-doc { padding-left: 12px; padding-right: 12px; border-radius: 22px 22px 0 0; }
+    .card { padding: 18px; border-radius: 16px; }
+    .api-head { padding-top: 48px; }
+    #hint { display: none; }   /* 窄屏靠滑动直觉，长英文提示反被裁切 */
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    #bf { display: none; }
+  }
+
+  /* ================= 回到顶部浮标 =================
+     From Uiverse.io by waliddu001 - https://uiverse.io/waliddu001/orange-panther-33
+     MIT License, Copyright (c) vinodjangid07 (Vinod Jangid), waliddu001
+     原样保留：50px 圆 + 4px 紫光晕，hover 展开成 140px 胶囊、箭头飞出、文字自下升起。
+     文字抽成 --ubtn-label，wall.php 用同一套样式换文案。 */
+  .ubtn {
+    --ubtn-bg: rgb(20, 20, 20);
+    --ubtn-hover: rgb(181, 160, 255);
+    --ubtn-ring: rgba(180, 160, 255, .253);
+    --ubtn-label: "Back to Top";
+
+    position: fixed;
+    right: clamp(16px, 3vw, 34px);
+    bottom: calc(clamp(16px, 3vw, 34px) + env(safe-area-inset-bottom, 0px));
+    z-index: 35;
+    width: 50px; height: 50px;
+    display: flex; align-items: center; justify-content: center;
+    border: none; border-radius: 50%;
+    background-color: var(--ubtn-bg);
+    box-shadow: 0 0 0 4px var(--ubtn-ring);
+    font-weight: 600; font-family: inherit;
+    text-decoration: none; cursor: pointer; overflow: hidden;
+    transition: width .3s, border-radius .3s, background-color .3s, opacity .35s, transform .35s;
+  }
+  .ubtn svg { width: 12px; transition: transform .3s; }
+  .ubtn path { fill: #fff; }
+  .ubtn:hover {
+    width: 140px; border-radius: 50px;
+    background-color: var(--ubtn-hover);
+  }
+  .ubtn:hover svg { transform: translateY(-200%); }
+  .ubtn::before {
+    position: absolute; bottom: -20px;
+    content: var(--ubtn-label);
+    color: #fff; font-size: 0; white-space: nowrap;
+  }
+  .ubtn:hover::before { font-size: 13px; opacity: 1; bottom: unset; transition-duration: .3s; }
+  .ubtn:focus-visible { outline: 2px solid var(--ink); outline-offset: 5px; }
+  /* 未滚过一屏时收起，避免压住首屏 */
+  .ubtn.off { opacity: 0; pointer-events: none; transform: translateY(14px); }
+  @media (prefers-reduced-motion: reduce) {
+    .ubtn, .ubtn svg { transition: none; }
+  }
+
+  /* ============================================================
+     From Uiverse.io by Subaashbala - https://uiverse.io/Subaashbala/polite-newt-9
+     MIT License, Copyright (c) Subaashbala (Subaash)
+     刷新加载页：3D 旋转机体 + 扫描光束
+     原 .loader/.modelViewPort/.eva/.head/.body/.eye/.hand… 全部加 eva 前缀作用域化
+     （.head/.body/.eye 这类通用名在本页必然冲突），keyframes 一并改名。
+     ============================================================ */
+  .evaLoad {
+    position: fixed; inset: 0; z-index: 300;
+    display: grid; place-items: center;
+    background: radial-gradient(120% 100% at 50% 40%, #fdfaf3 0%, var(--bg) 58%, #f4ebdd 100%);
+    transition: opacity .5s ease, visibility .5s;
+  }
+  .evaLoad.off { opacity: 0; visibility: hidden; pointer-events: none; }
+
+  .evaVp {
+    perspective: 1000px;
+    width: 20rem; aspect-ratio: 1; border-radius: 50%;
+    display: flex; justify-content: center; align-items: center;
+    background: #000; overflow: hidden;
+    box-shadow: 0 24px 70px rgba(43, 34, 51, .22);
+  }
+  .evaModel {
+    --evaSpin: 4s;
+    transform-style: preserve-3d;
+    animation: evaRotate var(--evaSpin) linear infinite alternate;
+  }
+  .evaHead {
+    position: relative; width: 6rem; height: 4rem;
+    border-radius: 48% 53% 45% 55% / 79% 79% 20% 22%;
+    background: linear-gradient(to right, white 45%, gray);
+  }
+  .evaChamber {
+    width: 4.5rem; height: 2.75rem; position: relative;
+    left: 50%; top: 55%;
+    border-radius: 45% 53% 45% 48% / 62% 59% 35% 34%;
+    background-color: #0c203c;
+    box-shadow: 0 0 2px 2px white, inset 0 0 0 2px black;
+    transform: translate(-50%, -50%);
+    animation: evaMove var(--evaSpin) linear infinite alternate;
+  }
+  .evaEye {
+    width: 1.2rem; height: 1.5rem; position: absolute; border-radius: 50%;
+  }
+  .evaEye:first-child {
+    left: 12px; top: 50%;
+    background: repeating-linear-gradient(65deg, #9bdaeb 0px, #9bdaeb 1px, white 2px);
+    box-shadow: inset 0 0 5px #04b8d5, 0 0 15px 1px #0bdaeb;
+    transform: translate(0, -50%) rotate(-65deg);
+  }
+  .evaEye:nth-child(2) {
+    right: 12px; top: 50%;
+    background: repeating-linear-gradient(-65deg, #9bdaeb 0px, #9bdaeb 1px, white 2px);
+    box-shadow: inset 0 0 5px #04b8d5, 0 0 15px 1px #0bdaeb;
+    transform: translate(0, -50%) rotate(65deg);
+  }
+  .evaBody {
+    width: 6rem; height: 8rem; position: relative;
+    margin-block-start: .25rem;
+    border-radius: 47% 53% 45% 55% / 12% 9% 90% 88%;
+    background: linear-gradient(to right, white 35%, gray);
+  }
+  .evaHand {
+    position: absolute; left: -1.5rem; top: .75rem;
+    width: 2rem; height: 5.5rem; border-radius: 40%;
+    background: linear-gradient(to left, white 15%, gray);
+    box-shadow: 5px 0 5px rgba(0, 0, 0, .25);
+    transform: rotateY(55deg) rotateZ(10deg);
+  }
+  .evaHand:first-child { animation: evaArmL var(--evaSpin) linear infinite alternate; }
+  .evaHand:nth-child(2) {
+    left: 92%;
+    background: linear-gradient(to right, white 15%, gray);
+    transform: rotateY(55deg) rotateZ(-10deg);
+    animation: evaArmR var(--evaSpin) linear infinite alternate;
+  }
+  .evaScan {
+    width: 0; height: 0; position: absolute; left: 60%; top: 10%;
+    border-top: 180px solid #9bdaeb;
+    border-left: 250px solid transparent;
+    border-right: 250px solid transparent;
+    transform-origin: top left;
+    -webkit-mask: linear-gradient(to right, white, transparent 35%);
+    mask: linear-gradient(to right, white, transparent 35%);
+    animation: evaGlow 2s cubic-bezier(.86, 0, .07, 1) infinite;
+  }
+  .evaOrigin {
+    position: absolute; width: 8px; aspect-ratio: 1; border-radius: 50%;
+    left: 60%; top: 10%;
+    background: #9bdaeb;
+    box-shadow: inset 0 0 5px rgba(0, 0, 0, .5);
+    animation: evaMove var(--evaSpin) linear infinite;
+  }
+  @keyframes evaRotate { from { transform: rotateY(0deg) } to { transform: rotateY(25deg) } }
+  @keyframes evaMove { from { transform: translate(-50%, -50%) } to { transform: translate(-40%, -50%) } }
+  @keyframes evaArmL { from { transform: rotateY(55deg) rotateZ(10deg) } to { transform: rotateY(30deg) rotateZ(10deg) } }
+  @keyframes evaArmR { from { transform: rotateY(55deg) rotateZ(-10deg) } to { transform: rotateY(70deg) rotateZ(-10deg) } }
+  @keyframes evaGlow {
+    from { opacity: 0 }
+    20% { opacity: 1 }
+    45% { transform: rotate(-25deg) }
+    75% { transform: rotate(5deg) }
+    100% { opacity: 0 }
+  }
+
+  /* 小屏按比例缩小整圆，不动内部尺寸 */
+  @media (max-width: 400px) { .evaVp { transform: scale(.78); } }
+  /* 减动态：动画本身就是内容，不再展示，直接放行 */
+  @media (prefers-reduced-motion: reduce) { .evaLoad { display: none; } }
+</style>
+
+</head>
+<body>
+
+<!-- 刷新加载页 — From Uiverse.io by Subaashbala - https://uiverse.io/Subaashbala/polite-newt-9 -->
+<div class="evaLoad" id="evaLoad" role="status" aria-label="页面加载中">
+  <div class="evaVp" aria-hidden="true">
+    <div class="evaModel">
+      <div class="evaHead">
+        <div class="evaChamber">
+          <div class="evaEye"></div>
+          <div class="evaEye"></div>
+        </div>
+      </div>
+      <div class="evaBody">
+        <div class="evaHand"></div>
+        <div class="evaHand"></div>
+        <div class="evaScan"></div>
+        <div class="evaOrigin"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  var layer = document.getElementById('evaLoad');
+  if (!layer) return;
+  var t0 = performance.now(), gone = false;
+  function lift() {
+    if (gone) return;
+    gone = true;
+    /* 最短展示 700ms：网速快时也不至于只闪一帧 */
+    var wait = Math.max(0, 700 - (performance.now() - t0));
+    setTimeout(function () {
+      layer.classList.add('off');
+      setTimeout(function () { layer.remove(); }, 600);
+    }, wait);
+  }
+  window.addEventListener('heroready', lift);
+  setTimeout(lift, 8000);   // 兜底，任何异常都不会把人锁在加载页
+})();
+</script>
+
+<nav class="topbar" id="topbar">
+  <a class="logo" href="#s1">Wallpaper</a>
+  <ul>
+    <li><a href="wall.php#wall">壁纸墙</a></li>
+    <li><a href="wall.php#flip">翻页</a></li>
+    <li class="hide-sm"><a href="wall.php#cards">手风琴</a></li>
+    <li><a href="#api">API 示例</a></li>
+  </ul>
+</nav>
+
+<canvas id="gl"></canvas>
+
+<svg id="bf" viewBox="-100 -100 200 200" aria-hidden="true"><g id="bfg" fill="#6f86e0">
+<g id="wl"><path d="M0 -4C-40 -70 -115 -50 -92 5C-80 40 -30 30 0 -4Z"/><path d="M0 4C-30 15 -75 60 -45 90C-18 105 0 50 0 4Z"/></g>
+<g id="wr"><path d="M0 -4C40 -70 115 -50 92 5C80 40 30 30 0 -4Z"/><path d="M0 4C30 15 75 60 45 90C18 105 0 50 0 4Z"/></g>
+<ellipse rx="5" ry="42" cy="2"/></g></svg>
+
+<nav class="dots" id="dots" aria-label="Sections"></nav>
+<div id="hint">scroll to drift · drag to hold the light · click to turn it</div>
+
+<!-- ================= 1 ================= -->
+<section class="hero-sec" id="s1">
+  <div class="copy">
+    <h1>图荒了？<br>快来<i>抽卡</i></h1>
+    <p>总能找到让你眼前一亮的那一张。整库 <b id="statTotal">七千多</b> 张，横竖屏自适应、按相册随机、无外网依赖 —— 背景这层光，就是从图库里随手抽的一张。</p>
+    <div class="cta">
+      <a class="btn-line" href="#api">看 API 示例 <small>↓</small></a>
+      <button class="btn-line" id="turn">换一组光</button>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 2 ================= -->
+<section class="hero-sec r" id="s2">
+  <div class="copy">
+    <h2>1080p、2k、<i>4k</i><br>带鱼屏也有</h2>
+    <p>应有尽有，抽就完了。桌面 4K、竖屏手机、带鱼屏全部来自本地图库，每次请求按真实权重抽，相同 seed 又能复现同一顺序。</p>
+  </div>
+</section>
+
+<!-- ================= 3 ================= -->
+<section class="hero-sec" id="s3">
+  <div class="copy">
+    <h2>三种页面，<br><i>怎么看都有面</i></h2>
+    <p>同一份数据，三种看法：瀑布流铺满屏幕、全屏一张张翻、或者一排竖条点开哪条看哪条。</p>
+    <div class="cta">
+      <a class="btn-line" href="wall.php#wall">🖼 壁纸墙</a>
+      <a class="btn-line" href="wall.php#flip">📖 翻页</a>
+      <a class="btn-line" href="wall.php#cards">🎴 手风琴</a>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 4 ================= -->
+<section class="hero-sec r" id="s4">
+  <div class="copy">
+    <h2>图片有<i>黑边</i>？<br>已经想到了</h2>
+    <p>默认按 16:9 裁好再输出，第三方壁纸工具填进去就是满屏。你说要 21:9 吗？加一个 <code style="background:none;border:none;padding:0;font-size:.92em">ar</code> 参数就行。</p>
+  </div>
+</section>
+
+<!-- ================= 5 ================= -->
+<section class="hero-sec" id="s5">
+  <div class="copy">
+    <h2>看腻了 UI？<br>还有 <i>API</i> 接口</h2>
+    <p>往下都是能直接复制的端点：浏览器打开是预览页，脚本调用给 JSON，第三方工具用直出图片流。</p>
+    <div class="cta">
+      <a class="btn-line" href="#api">进入 API 示例 <small>↓</small></a>
+    </div>
+  </div>
+</section>
+
+<!-- ================= API 示例 ================= -->
+<section class="api-doc" id="api">
+<div class="api-inner">
+  <div class="api-head">
+    <span class="kicker">API Reference</span>
+    <h2>用一行 URL，换一张壁纸</h2>
+    <p>下面这些端点都能直接复制粘贴。想先看效果，就在第一个卡片里点两下——它就是实时调用本服务的接口。</p>
+  </div>
+  <nav class="api-nav" aria-label="API 目录">
+    <a href="#try">实时预览</a>
+    <a href="#quick">快速开始</a>
+    <a href="#wallpaper">直出端点</a>
+    <a href="#agent">设为桌面壁纸</a>
+    <a href="#params">参数总览</a>
+  </nav>
+
+<div class="card" id="try" data-page-node-id="hvXmD0v0VLdg9i8xd7Mfh3">
+  <h2 data-page-node-id="V7anccpAEBC7qwRGHDDezm">🎲 实时随机预览<a class="h2-link" href="wall.php#wall" data-page-node-id="openWallBtn01">浏览壁纸墙 →</a></h2>
+  <div class="preview-wrap" data-page-node-id="5CiM5Ef4GmAijAjEEaDjXk">
+    <div class="preview-box" id="previewBox" data-page-node-id="Q21ENRzLZ6vDpWZQpPZXbF">
+      <div class="spinner" id="spinner" data-page-node-id="eosHIns1efiyHQeJQQyTZr"></div>
+      <img id="previewImg" alt="随机壁纸" style="display:none" data-page-node-id="1HywUsnYdygB22ah4Ot9ue">
+      <button class="dl-fab" id="dlFab" disabled title="下载原图" data-page-node-id="xGFElAIJVi75O98nnIVuzr">⬇ 下载</button>
+      <div class="preview-meta" id="previewMeta" data-page-node-id="tHEryCO4vihh214D4VzydJ"></div>
+    </div>
+    <div class="controls" data-page-node-id="1KHHeGZLhdWjRERehVnYmD">
+      <div class="ctrl-row" data-page-node-id="kUGCzJCmU0Kx4PO2bGcQUe">
+        <label class="note" for="albumSel" data-page-node-id="v6oqWoFgmWfNDNB5mqiH2P">相册：</label>
+        <select id="albumSel" data-page-node-id="ZvTevJPvpVDFaU2gGLuOBT"><option value="" data-page-node-id="6SVhQqnM6doxY0mMnTX7fb">全部图库（chevereto）</option></select>
+      </div>
+      <div class="ctrl-row" data-page-node-id="fM49SOXWWFKGfK0btjIkvV">
+        <span class="note" data-page-node-id="x058jtPBh2peZL2sclPwGI">方向：</span>
+        <span class="seg" id="orientSeg" data-page-node-id="Q6xKZHaLRY8eVrNlqiOQ83">
+          <button data-v="any" class="active" data-page-node-id="jE8kA1z2iAu17cYiajEaCn">随机</button>
+          <button data-v="landscape" data-page-node-id="6wst85QECn8Swg0Pc4XXCA">横屏</button>
+          <button data-v="portrait" data-page-node-id="kGTHIy7nEhdWKCKLXhoVtC">竖屏</button>
+        </span>
+      </div>
+      <div class="ctrl-row" data-page-node-id="pOJm5tmsykcAXK2hT3YV7U">
+        <button class="btn" id="reroll" data-page-node-id="Hn82iPCgCf3A2GUB6kkEfd">🔄 换一张</button>
+        <button class="btn ghost" id="openFull" data-page-node-id="bSEzFEyKSvgsI72flWlCgk">↗ 打开原图</button>
+        <button class="btn ghost" id="downloadBtn" data-page-node-id="xhpVPUYOXtpvYRsZGgiaHu">⬇ 下载原图</button>
+      </div>
+      <div class="ctrl-row" data-page-node-id="RmwF0TPPDxhAMPg7xqDAXT">
+        <button class="btn" id="setWallpaperBtn" disabled data-page-node-id="G6gO9Kw5MEhBGs3xx054ij">🖥 设为桌面壁纸</button>
+        <select id="arSel" title="设为桌面壁纸时的裁剪比例" style="min-width:170px" data-page-node-id="0vRiQfe8Ssz1msscVaWCpA">
+          <option value="16:9" data-page-node-id="6FALScW1I5jtYdJ5s91UDw">裁剪 16:9（推荐）</option>
+          <option value="16:10" data-page-node-id="EqvyH1uMLqFVwozs2mcxGa">裁剪 16:10</option>
+          <option value="21:9" data-page-node-id="GG7neRNic9NPWmBz5D2irv">裁剪 21:9 带鱼屏</option>
+          <option value="9:16" data-page-node-id="lC3zDhwB5Vu9pl1sAsStuu">裁剪 9:16 竖屏</option>
+          <option value="" data-page-node-id="MzdMVfB2emE4dKoRR4GyWA">原图不裁剪</option>
+        </select>
+        <span class="agent-pill" id="agentPill" data-state="checking" data-page-node-id="widIq8M4r1S9O2fUY467dY">检测本机代理…</span>
+        <button class="btn ghost" id="connectAgentBtn" style="display:none" data-page-node-id="connAgentBtn01">🔌 一键启动代理</button>
+      </div>
+      <div class="setlog" id="setLog" data-page-node-id="296uC4ty3yODH9VfeFYgqx"></div>
+
+      <!-- 代理离线时的引导：识别系统 → 给命令 → 兜底手动设置 -->
+      <div class="agent-guide" id="agentGuide" data-page-node-id="agentGuideBox01">
+        <h4 data-page-node-id="agTitle01">本机代理还没运行</h4>
+        <p data-page-node-id="agLead01">浏览器沙箱不允许网页直接启动本机程序，所以第一次要装一个约 6MB 的小程序。装法很简单：<strong data-page-node-id="agLeadStrong01">下载 → 双击</strong>，它会自动完成全部配置——<strong data-page-node-id="agNoCmd01">不用敲任何命令，也不用装 Node</strong>。</p>
+
+        <p class="dl-hero" data-page-node-id="agDlBox01">
+          <a class="btn" id="agDlBtn" href="agent/wallpaper-agent-darwin-arm64" download data-page-node-id="agDl01">⬇ 下载并安装</a>
+          <span id="agDlAlts" class="note"></span>
+        </p>
+
+        <ol class="steps" data-page-node-id="agSteps01">
+          <li id="agStepDl">点上面按钮下载（零依赖的独立程序）</li>
+          <li id="agStepRun"><strong>双击下载好的文件</strong>，自动安装并开始工作，全程无需命令</li>
+          <li id="agStepDone">装完即开机自动常驻；以后网页点「🔌 一键启动代理」随时可唤回</li>
+        </ol>
+
+        <details class="gate" data-page-node-id="agGate01">
+          <summary data-page-node-id="agGateSum01">⚠️ 双击时系统提示「无法打开 / 已保护」？点这里（首次下载都会遇到）</summary>
+          <p class="note" id="agentOsNote" data-page-node-id="agOsNote01"></p>
+          <p class="note" data-page-node-id="agCmdLead01">习惯用终端的话，复制这条命令效果完全一样：</p>
+          <div class="cmdbox" data-page-node-id="agCmdBox01">
+            <code id="agentCmd" data-page-node-id="agCmd01">正在识别你的系统…</code>
+            <button class="btn ghost" id="copyCmdBtn" data-page-node-id="agCopy01">📋 复制</button>
+          </div>
+        </details>
+        <div class="guide-fallback" data-page-node-id="agFb01">
+          <strong data-page-node-id="agFbS01">不想装？</strong>点「⬇ 下载原图」把这张图存下来，再在系统设置里手动指定为壁纸即可（ macOS：系统设置 → 墙纸；Windows：设置 → 个性化 → 背景）。
+          <br data-page-node-id="agFbBr01">详细说明见下方 <a href="#agent" data-page-node-id="agFbLink01">🖥 一键设为桌面壁纸（本机代理）</a>。
+        </div>
+      </div>
+
+      <p class="note" data-page-node-id="oefTHGRsZxDVPfbDUuBMZu">预览直接调用本服务的 <code data-page-node-id="HLBEiUb4qRPLkF6WPzYCXO">/random.php</code>，每次刷新都是真实随机结果。点「下载原图」可直接保存到本地，无需再「另存为」。<br data-page-node-id="bFob6GtDYU6uHqA7Q9JOPR"><strong data-page-node-id="4KxMHLFsteSuxHpNiW1dED">「设为桌面壁纸」把当前这一张直接应用到你的电脑桌面</strong>，需要本机运行一个极小的 <a href="#agent" data-page-node-id="B1aTxXOg6tvBUrSQZzdJAx">本地代理</a> —— 浏览器沙箱不允许网页直接改系统设置。</p>
+    </div>
+  </div>
+</div>
+
+<!-- 相册实时渲染 -->
+<div class="card" data-page-node-id="CPfhmE2pDCvVSwsKSOTSB9">
+  <h2 data-page-node-id="EOVyNvhobMJlKYqsH6YO5z">📚 相册（实时）</h2>
+  <div class="album-bar" data-page-node-id="yIe7kVosDhBex9BbHn5cvn">
+    <span class="note" data-page-node-id="GwkxJvYDKbwdnPHnbhbc9N">点击相册可在上方预览中随机抽一张；数据每 10 分钟自动同步。</span>
+    <span class="album-count" id="albumCount" data-page-node-id="kBw3UkwfQOXn21YT7bR5zP">加载中…</span>
+  </div>
+  <div class="album-grid" id="albumGrid" data-page-node-id="5MwE7HADB3CsrBpF9w3sQj"></div>
+</div>
+
+<!-- 快速开始 -->
+<div class="card" id="quick" data-page-node-id="BDJ1W0XlIJihbwFSjFgQ63">
+  <h2 data-page-node-id="tVwe6gqcHhmDv3t0ipk38w">🚀 快速开始</h2>
+  <h3 data-page-node-id="BNnvTNwsH4OGTWy0Q5jEe1">浏览器直接访问（每次刷新随机一张）</h3>
+  <div class="endpoint" data-page-node-id="6hwymc1hoNhSf4ioPtsWKr"><span class="method" data-page-node-id="SdEanxaNM9d8yF2CXgrQjv">GET</span><span class="path" data-page-node-id="2WZp4Txc3m7UUDL8bGFgHh">/random.php</span></div>
+  <h3 data-page-node-id="UqZHq09liLmPLAy66QOQDE">JSON 接口（返回图片链接，便于脚本/客户端调用）</h3>
+  <div class="endpoint" data-page-node-id="0rzRabDmERUZ79lmmUHJnl"><span class="method" data-page-node-id="MrsjaaIm6UEPlL9FYvqJQu">GET</span><span class="path" data-page-node-id="WVrnCuLxMk6yEi6HUmDOWR">/random.php<span class="param" data-page-node-id="tUrLE69WkYRZK3X86FB0dG">?format</span><span class="eq" data-page-node-id="PvCEEwNnuIlHxDW1biDb9I">=</span><span class="val" data-page-node-id="FTPskMUNGbYMJK9PXB3hUA">json</span></span></div>
+  <pre data-page-node-id="TtvDT80kJ4oU6n8dSXe9n1">{
+  "image_url": "http://tangjn.cn:9999/image.php?key=...",
+  "title": "二次元电脑壁纸",
+  "source": "chevereto",
+  "album_id": 22,
+  "album_name": "二次元电脑壁纸",
+  "width": 1920, "height": 1080,
+  "orientation": "landscape",
+  "total": 2634,
+  "key": "2026/03/18/100660091.jpg"
+}</pre>
+  <div class="tip" data-page-node-id="evirYXL7AAHJbNZx6dJ0B5">💡 要接第三方壁纸工具？请用下方 <a href="#wallpaper" data-page-node-id="1A2GbL7IUdIW87eSTGB2S5">直出端点 <code data-page-node-id="amtilLcdHUALXPIspJDOkz">/wallpaper.php</code></a> —— 它直接返回图片本身，不返回 JSON、也不跳转。<br data-page-node-id="nP4J8kXut3VKnmCBgGzFVG">想把预览里的图<strong data-page-node-id="09hY3PNNwyQk0Ec6swVDly">一键贴到自己电脑桌面</strong>？见 <a href="#agent" data-page-node-id="ME5xsMw4mkSXpjSyEHySJG">🖥 一键设为桌面壁纸</a>，需要在本机跑一个极小的本地代理。</div>
+</div>
+
+<!-- 直出壁纸端点 -->
+<div class="card" id="wallpaper" data-page-node-id="T2eIM5SgyuLv1loCYFrvjj">
+  <h2 data-page-node-id="PctHh4fK1MDHNshXiP7r57">🖥 直出壁纸端点（第三方接入推荐）</h2>
+  <p class="note" data-page-node-id="iO8CzYxr0YKnUZoHWGg5GQ"><code data-page-node-id="FzCh0WVBsJeeaGN4oZxcLd">/wallpaper.php</code> 直接返回<strong data-page-node-id="XR2l6LxF9tz3ZTwBWvRuwV">图片字节流</strong>（<code data-page-node-id="nzmDynzHSVVuG5sbxYcMBt">Content-Type: image/*</code>），不是 JSON、不是 302 重定向、也不是 HTML 页面。把这个完整 URL 填进第三方壁纸工具的「图片 URL / 壁纸源」即可，<strong data-page-node-id="PbFt0Zuio5FfCSx8BWU7vj">每次请求自动换一张</strong>。</p>
+
+  <h3 data-page-node-id="SLELqwfqbxvuDeRnbG0O7Z">基础用法</h3>
+  <div class="endpoint" data-page-node-id="qBJDrc6iWwAuD8FU8U703m"><span class="method" data-page-node-id="sAO4DUHzR1gSFWxk8x2qfZ">GET</span><span class="path" data-page-node-id="XkSS5G3vtoOYeF9QHcLA3b">/wallpaper.php</span></div>
+  <div class="endpoint" data-page-node-id="9tcib5QJeO05DEyTqp695r"><span class="method" data-page-node-id="7HHhgM3Tj814IAJYfr3Wl9">GET</span><span class="path" data-page-node-id="3ygsGjUbBGkwfVuf06B7OU">/wallpaper.php<span class="param" data-page-node-id="hg5AEzhujIf9HovpM8YSHn">?orientation</span><span class="eq" data-page-node-id="ZFS8wZ40e7a3huz0ALJNlU">=</span><span class="val" data-page-node-id="dDAfOmn9T7li0eexICGBhP">landscape</span></span></div>
+  <div class="endpoint" data-page-node-id="JvFkov5RkStH8HWXodS76d"><span class="method" data-page-node-id="y5MF3RY62z5ymBGMIvvLdZ">GET</span><span class="path" data-page-node-id="OkJvY4EtboL3ajHAWw1nDK">/wallpaper.php<span class="param" data-page-node-id="IHgBCbM4R2acRcy5QefQne">?orientation</span><span class="eq" data-page-node-id="87WqKw4E84Luy65AqeORcB">=</span><span class="val" data-page-node-id="4d1JAkDRGRT33yP8L0By21">portrait</span><span class="param" data-page-node-id="rtx9xdaWBTxDxU190pdsfQ">&amp;size</span><span class="eq" data-page-node-id="AoLKUD5dnOK2m2DFG0me2M">=</span><span class="val" data-page-node-id="kfCQ46wWjVUyVzXqejdAg5">md</span></span></div>
+  <div class="endpoint" data-page-node-id="GTasw7BiZC1M9HKYTHmcIE"><span class="method" data-page-node-id="P3jHMJFlp6i10rSd9Vd8sR">GET</span><span class="path" data-page-node-id="IKUtRPBYbGGVeXePrmJAT7">/wallpaper.php<span class="param" data-page-node-id="olL0DytJ0VJaJDLAq4rxPG">?mode</span><span class="eq" data-page-node-id="90ucuTawZBbN6H8bDB2YaN">=</span><span class="val" data-page-node-id="MOyHObALZaG4189FGHnhmE">chevereto</span><span class="param" data-page-node-id="cbrTzHRysbIkKMfzH7HDyI">&amp;album</span><span class="eq" data-page-node-id="aNbaer0LdDi817b10Cvr2P">=</span><span class="val" data-page-node-id="8rjdVkoHPK6xJQAmTS0yEW">二次元电脑壁纸</span></span></div>
+
+  <h3 data-page-node-id="CmFSGCFLcDmrM7UD2seQmI">与 random.php 的区别</h3>
+  <table data-page-node-id="cKhzu9mhiCwx09LzeyGlKq">
+    <tr data-page-node-id="bYwJbei1pFSsXd5v6RHsGj"><th data-page-node-id="NUGdn7XNEYc3SLvgvwMKVo">端点</th><th data-page-node-id="P9v5DoFTdcJM5Z5wwRLZzM">响应内容</th><th data-page-node-id="3TVKedzYJZEpLZZM5Cmbco">适用场景</th></tr>
+    <tr data-page-node-id="OtNHVhcoRW01adDvjn89x5"><td data-page-node-id="507G9RQ3xFCjl2VHGWR5IY">/wallpaper.php</td><td data-page-node-id="VOTZwlvdAmiU9OmNd9eWNy">图片字节流（image/*）</td><td data-page-node-id="q5YEkCDvHI4TXAZetzCxhj">第三方壁纸工具、自动换壁纸脚本</td></tr>
+    <tr data-page-node-id="CjpByZRBs3pXnnKG02Tbpu"><td data-page-node-id="EdVnDCX1VTP4CyzCjnLHgq">/random.php</td><td data-page-node-id="bdWqOFJ9lP4sCusuJXKoJH">浏览器 → HTML 预览页；工具 → 302 跳转</td><td data-page-node-id="AHy8Oi1Y6mTcxGjMpl84j3">人工浏览、需要 JSON 元数据</td></tr>
+  </table>
+
+  <div class="tip" data-page-node-id="F7HKXvgXz2yd7hxxTe7BGM">💡 响应带 <code data-page-node-id="CXgDxkPRT7Vu3XflRLpvEl">Cache-Control: no-store</code>，确保第三方每次刷新/轮询都拿到新图，不会被浏览器或代理缓存固定在同一张。筛选参数（<code data-page-node-id="KJUdVHwFCrB8vm7cmDly9s">orientation</code> / <code data-page-node-id="AF8CTZknuv5YKjjY3HpeB8">mode</code> / <code data-page-node-id="1FK7PBQIVOhbt8SEQEqBkB">album</code> / <code data-page-node-id="bSmdRNi2eFUD2rAhSQYLTG">size</code>）与 <code data-page-node-id="YiGQBdz1Jq2wVksqFkNrDf">random.php</code> 完全一致。</div>
+
+  <h3 data-page-node-id="i94zvIAiDa6jZQDiH8LwMY">🚫 去除黑边（ar 裁剪）</h3>
+  <p class="note" data-page-node-id="lrBGmyn2tKy2uHs99Km8mF">壁纸出现黑边，<strong data-page-node-id="4ZrvyCVrMd6qkeF3lIeH26">通常不是图片本身的问题</strong>，而是壁纸引擎用了「fit / contain（等比留边）」模式铺图：当图片宽高比与屏幕不一致时，两侧或上下就会被补成黑边（例如竖图当桌面、或 1.34:1 的图铺在 16:9 屏幕上）。<br data-page-node-id="N2JTABSAOHufjRfws2Khvl">本端点支持按<strong data-page-node-id="BxYI1z6kOxLFOy1iOPrL2y">目标宽高比做「等比覆盖裁剪（cover）」</strong>后再输出，让图片恰好填满屏幕，黑边消失。</p>
+  <div class="endpoint" data-page-node-id="ZObO5F76R8Kec46wEj0WkY"><span class="method" data-page-node-id="gOtDTIEAYuLQm0u2tiY0DH">GET</span><span class="path" data-page-node-id="9seIauEgrd4dm8Am1BERYq">/wallpaper.php<span class="param" data-page-node-id="0v7tjSsRQ4xUGNFUmX1qqj">?ar</span><span class="eq" data-page-node-id="uzvKN3Hq3f3ZmanXR2Iwim">=</span><span class="val" data-page-node-id="kxd45QbXA1lD4TTmAf4D10">16:9</span></span></div>
+  <div class="endpoint" data-page-node-id="5wdjneX05Hnii6UPebSUZZ"><span class="method" data-page-node-id="eurvWaGHsQhcqW8bzQE4Nu">GET</span><span class="path" data-page-node-id="cwr9idmlfFLwUAj4tma8LH">/wallpaper.php<span class="param" data-page-node-id="C5El3WEIeSt7orPwLTHkw4">?ar</span><span class="eq" data-page-node-id="yBLYCUaAkMoC4xY8zaZzbP">=</span><span class="val" data-page-node-id="9zuNcv6Ho5MBTizh2OWdxB">9:16</span><span class="param" data-page-node-id="KfLNc1AWt8N2hMysF9ke3n">&amp;max</span><span class="eq" data-page-node-id="BMokrWj44fhsTeD8zvqxhO">=</span><span class="val" data-page-node-id="M7W9HNv9yZGByhRDJGcMGI">1440</span></span></div>
+  <div class="endpoint" data-page-node-id="vRPni4sTaOUvpzarg0RVHf"><span class="method" data-page-node-id="KxprkrkiBhGbFcJeR7p9Hp">GET</span><span class="path" data-page-node-id="TADTxZvECEhUT4OYsn19SJ">/wallpaper.php<span class="param" data-page-node-id="xoXdpGjK1ZRoAfqWySP4RI">?ar</span><span class="eq" data-page-node-id="agi8wIT10u86ZFEq2w3HwJ">=</span><span class="val" data-page-node-id="DMstKliScHzd2jmuAOP80T">21:9</span></span></div>
+  <div class="endpoint" data-page-node-id="qPrbJyd8XQVBbUGNNRXMKT"><span class="method" data-page-node-id="QIlAYqmphuR1sS2qiRwtzP">GET</span><span class="path" data-page-node-id="aDO0dWKVBS4dM1YoMAB1Zk">/wallpaper.php<span class="param" data-page-node-id="LUctgS2Ij43M6E6pXaaqlS">?ar</span><span class="eq" data-page-node-id="vrfgiOUSOGLbjvCQxWozeG">=</span><span class="val" data-page-node-id="BSjlx24b8NcJHWk0klDWN5">1920x1080</span></span></div>
+  <div class="tip" data-page-node-id="Jl8pBSYICgQd9NFRmcQqtk">💡 <code data-page-node-id="MSnsPVv02gKP7ZhHqfXGRz">ar</code> 支持 <code data-page-node-id="TOeDKVqynSE0glkh3QIJS6">16:9</code> / <code data-page-node-id="elBzZpOA5qWQx6ofjpw7Aq">9:16</code> / <code data-page-node-id="E1p4YLSt3beSNIwWfDXsYY">21:9</code> / <code data-page-node-id="W6xH0WRqgrcwqz61Wwrn2i">1:1</code>，也可用分辨率表示（<code data-page-node-id="gjusmeHIutErJtyTKQWegP">1920x1080</code> 会自动换算）。<strong data-page-node-id="1CxYN3fGG5H9nU5GkAONPk">裸 URL（<code data-page-node-id="YlWRm4BK9DLwXbZ2AUYq6V">/wallpaper.php</code> 不传任何参数）默认就按 16:9 桌面比例裁剪直出，直接铺满横屏显示器</strong>；不传 <code data-page-node-id="nMTcGkg11NZO6Xwx1Vx6bn">ar</code> 但带了 <code data-page-node-id="OTMxWXiv7AQo5GcGgOhzS9">orientation</code> 时，按 9:16（竖屏）/ 16:9（横屏）裁剪。<code data-page-node-id="a1LRY5ThDvDC7GLacJk6Vl">max</code> 控制裁剪后最长边上限（默认 2560，只缩小不放大，避免动辄几 MB）。屏幕不是 16:9 时（如 16:10、21:9、4:3）传 <code data-page-node-id="ExuiJsbR6vhnw5VBAECKTf">ar=宽:高</code> 即可像素级铺满。</div>
+  <div class="tip" data-page-node-id="Ewe9P5AQbjHcBcQZCuHp5K">⚠️ 裁剪会裁掉图片边缘一部分内容（cover 原理），换来「无黑边铺满」。如果你希望<strong data-page-node-id="e8nb174pXUMx8dni3UJT9n">保留完整图片</strong>，请在壁纸工具里把铺图方式改成「填充 / cover / 裁剪」，而不是「适应 / fit」——这样即使不传 <code data-page-node-id="eh4owmbcQPg9EgKJOoq4U6">ar</code> 也不会有黑边。</div>
+</div>
+
+<!-- 一键设为桌面壁纸：本机代理 -->
+<div class="card" id="agent" data-page-node-id="meKXdnKZWQrpC9ClHJ0OGC">
+  <h2 data-page-node-id="BTvoQHf4Off6gffNGBnfIT">🖥 一键设为桌面壁纸（本机代理）</h2>
+  <p class="note" data-page-node-id="akYkI3AVE7JtFjTTA00Uhx">浏览器出于安全限制，<strong data-page-node-id="eeHKmbuEFEcfDIp92w1rQH">网页 JS 永远无法直接修改系统壁纸</strong>——这条边界绕不过去。可行且干净的做法只有一个：在你电脑上跑一个极小的本地代理，网页只向 <code data-page-node-id="mlizz4EuAsSFsCAG56ihGA">127.0.0.1</code> 发一个 HTTP 请求，由代理调用系统原生命令完成更换。</p>
+  <pre data-page-node-id="ziE0xbMyzfODgacBHwGMk1">网页按钮  →  fetch('http://127.0.0.1:5899/set')  →  代理下载图片  →  系统 API  →  桌面壁纸更换</pre>
+
+  <h3 data-page-node-id="Lol2eBOk7P5hSvs5mTQ2z3">① 下载代理程序（不需要 Node）</h3>
+  <p class="note">代理是 <strong>Go 写的单文件二进制</strong>，<strong>零依赖</strong>——不用装 Node、不用 <code>npm install</code>、不用装任何运行时，下载下来直接能跑。按你的系统选一个：</p>
+  <table>
+    <tr><th>系统</th><th>下载</th><th>大小</th></tr>
+    <tr><td>macOS · Apple 芯片（M1/M2/M3…）</td><td><a href="agent/wallpaper-agent-darwin-arm64.zip" download>wallpaper-agent-darwin-arm64.zip</a></td><td>2.5 MB</td></tr>
+    <tr><td>macOS · Intel</td><td><a href="agent/wallpaper-agent-darwin-amd64.zip" download>wallpaper-agent-darwin-amd64.zip</a></td><td>2.7 MB</td></tr>
+    <tr><td>Windows · 64 位</td><td><a href="agent/wallpaper-agent-windows-amd64.exe" download>wallpaper-agent-windows-amd64.exe</a></td><td>6.6 MB</td></tr>
+    <tr><td>Linux · x86_64</td><td><a href="agent/wallpaper-agent-linux-amd64.zip" download>wallpaper-agent-linux-amd64.zip</a></td><td>2.7 MB</td></tr>
+    <tr><td>Linux · ARM64</td><td><a href="agent/wallpaper-agent-linux-arm64.zip" download>wallpaper-agent-linux-arm64.zip</a></td><td>2.4 MB</td></tr>
+  </table>
+  <div class="tip">📦 <strong>为什么 macOS / Linux 给的是 zip？</strong>浏览器下载的文件会丢失「可执行」权限位，双击会直接打不开。zip 能保住这个权限，解压出来双击就能跑——<strong>这是「双击即安装」能成立的前提</strong>。Windows 的 exe 不受权限位影响，所以直接下载 exe，少一步解压。</div>
+  <p class="note">想校验下载是否完整：<a href="agent/SHA256SUMS.txt" download>SHA256SUMS.txt</a>。<br>嫌选版本麻烦？直接用页面顶部引导框里的主按钮，它会按你的系统给出对应版本。</p>
+
+  <h3 data-page-node-id="XG0YI8p6oZtNU8i4cXB6gW">② 双击一下就装好，以后再也不用管</h3>
+  <p class="note" data-page-node-id="instLead01"><strong data-page-node-id="instLeadS01">下载完直接双击那个文件即可</strong>（macOS / Linux 先解压 zip）——程序检测到自己还没安装，会自动完成「拷到固定目录 + 开机自启 + 注册协议」三件事并开始工作，<strong data-page-node-id="instLeadS02">全程不需要敲任何命令</strong>。也可以显式执行：</p>
+  <pre data-page-node-id="instCmdBox01"># 双击 = 下面这条命令（什么都不加就是自动安装并启动）
+./wallpaper-agent-darwin-arm64
+
+# 想手动控制时用这几个子命令
+./wallpaper-agent-darwin-arm64 --install     # 只安装
+./wallpaper-agent-darwin-arm64 --status      # 看状态
+./wallpaper-agent-darwin-arm64 --uninstall   # 卸载
+./wallpaper-agent-darwin-arm64 --serve       # 纯服务模式（供 launchd / systemd 调用）</pre>
+  <div class="tip" data-page-node-id="instGateTip01">🔐 <strong data-page-node-id="instGateS01">首次运行会有一次系统安全提示</strong>——这是操作系统对「来自网络的程序」的常规检查，网页绕不过去，也无法代你点击。macOS：右键 → 打开；Windows：更多信息 → 仍要运行。<strong data-page-node-id="instGateS02">只需这一次</strong>，之后完全无感。</div>
+  <p class="note" data-page-node-id="instAfter01">装完之后：开机自动常驻，进程崩了也会自动拉起；即便被手动关掉，页面上的 <strong data-page-node-id="instAfterS01">「🔌 一键启动代理」</strong>按钮能通过 <code data-page-node-id="instScheme01">wallpaper://</code> 协议把它重新唤醒——不用再开终端敲命令。</p>
+
+  <h3 data-page-node-id="instManualTitle01">换端口 / 临时启动</h3>
+  <pre data-page-node-id="ybQFvSX8n82B85LXgQHGgJ"># 已装好后想换端口临时跑一份：用 --serve（纯服务模式，不会再触发安装）
+./wallpaper-agent-darwin-arm64 --serve  # Windows: .\wallpaper-agent-windows-amd64.exe --serve
+
+# 端口被占用就换一个（默认 5899）
+WALLPAPER_AGENT_PORT=5900 ./wallpaper-agent-darwin-arm64
+
+# Windows 换端口（PowerShell）
+$env:WALLPAPER_AGENT_PORT=5900; .\wallpaper-agent-windows-amd64.exe</pre>
+  <div class="tip" data-page-node-id="k1uJZhDRJboGvXF5BR5vcc">💡 代理只监听 <code data-page-node-id="M0clZhpMYDFldp3AW3BIBG">127.0.0.1</code>，不向局域网暴露。但它必须运行在<strong data-page-node-id="LXB9DuWANDFOj7moVbjGbs">已登录的桌面会话</strong>里——SSH 远程跑、或没有图形会话，换壁纸一定会失败。<br data-page-node-id="instBr02">各系统自启机制：macOS 写 LaunchAgent（<code data-page-node-id="instMac01">~/Library/LaunchAgents/com.wallpaperagent.plist</code>，KeepAlive 崩溃自愈）；Windows 写注册表 + 计划任务；Linux 写 systemd user unit + x-scheme-handler。</div>
+
+  <h3 data-page-node-id="Bojn5ExpR3bI62HanNDBTc">③ 回到页面顶部点「🖥 设为桌面壁纸」</h3>
+  <p class="note" data-page-node-id="dHSCsqUFpD8zyJr9tNXQlj">代理在线时，按钮右侧状态点会变绿。若端口不是默认的 5899，在这里改：</p>
+  <div class="ctrl-row" data-page-node-id="TQF6Q97jq9E6Xaelvxj4io">
+    <input class="agent-url" id="agentUrlInput" placeholder="http://127.0.0.1:5899" data-page-node-id="tXBNxuCEpfHs7eKxzLroFX">
+    <button class="btn ghost" id="agentUrlSave" data-page-node-id="7Ceh5p8h7WwIKIxnmwqqSZ">保存并重测</button>
+  </div>
+  <div class="setlog" id="agentUrlLog" data-page-node-id="dEzgdBgTdQ7KDvlTklbw4C"></div>
+
+  <h3 data-page-node-id="QHDAZWMRXgRPbkukumbISh">跨平台支持</h3>
+  <table data-page-node-id="Qw2GY0MGin8W12xJ7i9S07">
+    <tr data-page-node-id="n9BIe3D8kKGQvvYSJCkovr"><th data-page-node-id="2Glu2mW0Kc4JitXXyCg2XQ">系统</th><th data-page-node-id="Hdko0uuKfeUF5fxF94iZ1Y">实现方式</th><th data-page-node-id="ToxVgw1St5VABCB2zFNpzC">说明</th></tr>
+    <tr data-page-node-id="mVYtVCID2FvuYaQ1YfE3VT"><td data-page-node-id="hoGijhOTR9MiN8ab77pduC">macOS</td><td data-page-node-id="J43dZUfio26cePhDyHJFNn">改 Dock 壁纸数据库 + 重启 Dock</td><td data-page-node-id="QkJOpSwKkMoDnL7HHWzSnS">无需任何系统授权。官方推荐的 System Events 方案要「辅助功能」权限，没授权时会挂到 AppleEvent 超时（实测卡满 2 分钟），所以不作为首选</td></tr>
+    <tr data-page-node-id="QjHoMtHNWzgwXwsXQ6FRYZ"><td data-page-node-id="m1a89SgidettQgMmWEnIJE">Windows</td><td data-page-node-id="c8UOiWVep20L8xuc9aYOXu">直接 syscall 调 user32.dll 的 SystemParametersInfo</td><td data-page-node-id="kyXVXgA9cGajE2FZRr7G0W">不经过 PowerShell，不需要管理员权限，速度更快</td></tr>
+    <tr data-page-node-id="FgtYHURfaTaQR5Bsgu8ory"><td data-page-node-id="NRBQ2Pml6VNaQxeb25G6hg">Linux</td><td data-page-node-id="gW44AMADIGw8APk9mAWHGA">gsettings（GNOME / Cinnamon / MATE）· plasma-apply-wallpaperimage（KDE）· xfconf-query（XFCE）· feh（兜底）</td><td data-page-node-id="EvqRT118ILgES6XQJdoGwE">自动识别桌面环境：<b>Cinnamon（Linux Mint）用独立 schema</b>；环境变量缺失时按进程探测；systemd 服务内固化 DISPLAY</td></tr>
+  </table>
+
+  <h3 data-page-node-id="UBFjpGjBYAGxlbFyl9gkC1">代理接口</h3>
+  <div class="endpoint" data-page-node-id="meyu9dcg4WtZNsrfDt1Zgb"><span class="method" data-page-node-id="IfatUZQGCqL22wtU74MtPs">GET</span><span class="path" data-page-node-id="YG60NcGQntkUFm0jf0e0Ct">/health<span class="note" data-page-node-id="gHmK49cupwJ7vsU43DC0FM">   健康检查，页面用它判断代理是否在线</span></span></div>
+  <div class="endpoint" data-page-node-id="GovYpr4QET2M8fvNy58raO"><span class="method" data-page-node-id="tPqvGBM7NSsqvZdCMoj5q8">GET</span><span class="path" data-page-node-id="mhTxALBbY7NxYepCB4cd1O">/current<span class="note" data-page-node-id="kPSYnGGAUyax6lSd7Km2Pf">   读取当前壁纸（仅 macOS 支持）</span></span></div>
+  <div class="endpoint" data-page-node-id="UBj9AqGDUO2C1u8s0Wjv4k"><span class="method" data-page-node-id="snpaBNKKjhhtr1XeE5mG95">POST</span><span class="path" data-page-node-id="0ssITXDAQJ0SYQIlakbzPS">/set<span class="param" data-page-node-id="a3j54Hi9EnwMElnBPiRI1E">   { "url": "图片地址" }</span></span></div>
+
+  <div class="tip" data-page-node-id="6hBK2o3tcgzjOLxjAnFY5W">🔒 代理默认对所有网页开放调用（CORS <code data-page-node-id="tB8ljh0yeIKR8u5Zc04pn6">*</code>）以方便调试，代价是本机浏览器访问的任意页面理论上都能请求它换壁纸。长期自用建议写死来源或加口令：<br data-page-node-id="ChoXwDe9MxUP5I8EKFX08N"><code data-page-node-id="KwkMrR7ctZpB4FS27YCqYM">WALLPAPER_AGENT_ORIGIN=http://192.168.31.251:9999 ./wallpaper-agent-darwin-arm64</code><br data-page-node-id="XbB2USxIV6TrvDuonjLPfD"><code data-page-node-id="UzXy6nng0G0vzjMg1ejAZ5">WALLPAPER_AGENT_TOKEN=你的口令 ./wallpaper-agent-darwin-arm64</code>　（加口令后请求需带 <code>x-wallpaper-token</code> 头）</div>
+</div>
+
+<!-- 图源模式 -->
+<div class="card" data-page-node-id="CQZaCZ0eDJm8oVwSvzh12v">
+  <h2 data-page-node-id="kKiftylOHqAQ1I97D6y4Z6">🗂 图源模式（mode）</h2>
+  <p class="note" data-page-node-id="HDdKmMBjclHbAtDNWqLZPA">通过 <code data-page-node-id="iQipsNlb7DAepoM8iCHQZD">mode</code> 参数切换图源，默认 <code data-page-node-id="epNcMz8BLekoeMOWUdaeqC">minio</code>（直读 MinIO bucket）。</p>
+  <table data-page-node-id="08NCsAvc9lDpAo1328teQ9">
+    <tr data-page-node-id="21Rr58KMdDwyRm1BhZQUrI"><th data-page-node-id="vSgj5F1qC47ECEkeeZQ0ll">mode</th><th data-page-node-id="rBRQXWL91If7JXFPOj0cov">说明</th></tr>
+    <tr data-page-node-id="kN8Bv4TdKbIy7nykv9FrDh"><td data-page-node-id="dc6mSV5KpjhtQ3CY332Nsn">minio</td><td data-page-node-id="pJ85c4eI9bpEJnQDkSBArC">直接列 MinIO <code data-page-node-id="iAj4A7F8W0kfWlcmN30In7">picture</code> bucket（默认）</td></tr>
+    <tr data-page-node-id="WFDU0CHccD0LmB2m8ZgfGU"><td data-page-node-id="tYKuRbcmB4ifDuorsdaENh">chevereto</td><td data-page-node-id="UDsSa0gqsEAOfgU64hC5RN">图源取自 chevereto 图库目录（自带准确宽高，横竖屏筛选更精准，支持相册）</td></tr>
+  </table>
+  <h3 data-page-node-id="Ao1wn3fXTtCc6kHKVoXsTD">示例</h3>
+  <div class="endpoint" data-page-node-id="4AtkcVf7GvWwfFSvHe5aRU"><span class="method" data-page-node-id="VrHEr9dPpK4AGrM5plwu3s">GET</span><span class="path" data-page-node-id="z60VdnNot0Hp14Ses7V7Jz">/random.php<span class="param" data-page-node-id="yE1EYrvCDMFzAjbOtUF21x">?mode</span><span class="eq" data-page-node-id="NC4oVlj5hm1YB3O0oVq29s">=</span><span class="val" data-page-node-id="ecjd2mUK6ANulcGx4LPEDj">chevereto</span><span class="param" data-page-node-id="xhnaq5v93XEXuScVKw8HLT">&amp;format</span><span class="eq" data-page-node-id="GSsXbiw9IITXx28RmduhIW">=</span><span class="val" data-page-node-id="dNNbJSDqyL37n9wHxjEnxF">json</span></span></div>
+  <div class="endpoint" data-page-node-id="ZOPCE9p9ws1uKesuADbusn"><span class="method" data-page-node-id="6ZUDWZoGxR45pAKlcQ6wRK">GET</span><span class="path" data-page-node-id="68GQEbhBgKXeeIBx524Ak9">/random.php<span class="param" data-page-node-id="4R3oZwZpeOGocan2nwBMOV">?mode</span><span class="eq" data-page-node-id="m9ZhBGo6rCbmH099MxNHsd">=</span><span class="val" data-page-node-id="ZjWB8bIA4hEut7Wxsl9ef5">chevereto</span><span class="param" data-page-node-id="FM4YqSDNB5J5RuxJFedGGz">&amp;album</span><span class="eq" data-page-node-id="jDQPjBgdyAy3GrdAsqhg27">=</span><span class="val" data-page-node-id="TNhynPZ14EFm4UcR1nLWvS">22</span></span></div>
+  <div class="endpoint" data-page-node-id="nvb4eYLFvbbIwqGhGlChJp"><span class="method" data-page-node-id="bAYHAlTJJMEBLTuq47ZPma">GET</span><span class="path" data-page-node-id="mLOpIlBEqmVStIlWC33qZ6">/random.php<span class="param" data-page-node-id="XtDOlFyAzhcgRFPrwq9LRS">?mode</span><span class="eq" data-page-node-id="RqyMV6RHyc6Vwfbaqq1pBF">=</span><span class="val" data-page-node-id="o7E74RdgoaGcpFmOB1zaWl">chevereto</span><span class="param" data-page-node-id="J3XRYIVaBgHLLjfKH4kAqh">&amp;album</span><span class="eq" data-page-node-id="AmIpOC3MPeAo8YZlUSXOtB">=</span><span class="val" data-page-node-id="HApg3UE5sJxCHw77XLjlr8">二次元电脑壁纸</span><span class="param" data-page-node-id="5DFv1ODF0QNtxTZgIcGj5U">&amp;orientation</span><span class="eq" data-page-node-id="RgQwgBUUOGkCbQLYPMgnUk">=</span><span class="val" data-page-node-id="TW1UEA5mjWV6fhSVvh6HZl">portrait</span></span></div>
+  <div class="endpoint" data-page-node-id="bntKcNy3FdbcXdSX3sMLxp"><span class="method" data-page-node-id="c5OGXGl6m0oz27Kc5eQuuF">GET</span><span class="path" data-page-node-id="dGjSBrP1JxjuVGX5PTq0aX">/random.php<span class="param" data-page-node-id="gHUciAtfZlsBN9NHZY5ODz">?mode</span><span class="eq" data-page-node-id="NxncinpHZKY7y9afpDWtDC">=</span><span class="val" data-page-node-id="3OxQoCSdqsQxBARtOYBHBd">chevereto</span><span class="param" data-page-node-id="ITQJsxZYv7TyS9V4WEnWlf">&amp;action</span><span class="eq" data-page-node-id="ytI2F64YPKKcmMXbTs9tjB">=</span><span class="val" data-page-node-id="6eEz3kNsDd9FHVQh1NNhJl">albums</span></span></div>
+  <div class="tip" data-page-node-id="IO97bQ3PSYJBww8IJiGCSn">💡 <code data-page-node-id="5cDQot3VuEpFDjV5nKb8o2">album</code> 支持相册 <strong data-page-node-id="Tza0CSaVUygWpNetSjcJJy">ID</strong> 或 <strong data-page-node-id="EsMet0yEhRmDE0cIiwvWaV">名称</strong>（大小写不敏感）；可与 <code data-page-node-id="yiFG3tFCKiq0ckg5zTkfzp">orientation</code> 组合。</div>
+</div>
+
+<!-- 横竖屏 -->
+<div class="card" data-page-node-id="26UrAzcw4BvBafXNdNDKrj">
+  <h2 data-page-node-id="jzrturUzt7n1C5lIiLvCON">📱 横竖屏自适应（orientation）</h2>
+  <table data-page-node-id="dkI3jqcUFOqzX5D70woBCW">
+    <tr data-page-node-id="s6DxkLC3Hbl9uBp2YtYhZn"><th data-page-node-id="qnBeAhcw8yLZwlIRiDpR7h">值</th><th data-page-node-id="YRo9jFRYtkNxIGUgW6xpty">说明</th><th data-page-node-id="p46BJ9TsXhaYdSQELc7kFG">适用</th></tr>
+    <tr data-page-node-id="a8ykGYeEZX4QOBWxXr6ZYP"><td data-page-node-id="4JIf2PHUXYi2FJSi0IPzJ8"><span class="param" data-page-node-id="C8TVE4xMFBUf7awhuNC5Qh">landscape</span></td><td data-page-node-id="Kd76WyTaCWCoUgNfDXeAWG">w &gt; h 的横屏壁纸</td><td data-page-node-id="KG1dq2izGrY2nZT0YRWLTM">电脑桌面</td></tr>
+    <tr data-page-node-id="1spxt2rzL1CxM5qsKWjxZo"><td data-page-node-id="7EZVUDVCugvwp8eHLXOWzu"><span class="param" data-page-node-id="29uKAGz1tG0O3GYrnVrOSB">portrait</span></td><td data-page-node-id="EC3neinb8fvIrnZJQ8xEjh">h &gt; w 的竖屏壁纸</td><td data-page-node-id="GLUhu2B3ICvCuVlVaVgDzw">手机壁纸</td></tr>
+    <tr data-page-node-id="pgheKammLu4bQC4pVFhI86"><td data-page-node-id="vh8c1GRS4SjCCKifNkgp2M"><span class="param" data-page-node-id="0y3K4NFrMH0ULflEnRg00m">auto</span></td><td data-page-node-id="qAJv1e7yHEPbOCX1x2FTfD">按 User-Agent 自动判断</td><td data-page-node-id="hmEc5FsN87TufnHSspAyN9">通用页面</td></tr>
+    <tr data-page-node-id="c8eZ04INMogEzHaRJc7gzN"><td data-page-node-id="fSDswt37hFvKvBAmctGS5y"><em data-page-node-id="REXEfF1DaN7MP2cpLkp5B0">不传</em></td><td data-page-node-id="t6dmY33YcQNnZhkZ3fQAho">完全随机，不筛选</td><td data-page-node-id="e3LuaLhfQgi51KBVyxKjqU">无限制</td></tr>
+  </table>
+</div>
+
+<!-- 图片代理 -->
+<div class="card" data-page-node-id="Pik9dVqHDU12ofDlTEsv9F">
+  <h2 data-page-node-id="WJlC5fTW39CeQ74CcCDIhX">🖼 图片代理（size）</h2>
+  <div class="endpoint" data-page-node-id="iVOPzdzDnNxs5ByS7dN9FN"><span class="method" data-page-node-id="ctrzkpV8HumSzgJ5NGkv3C">GET</span><span class="path" data-page-node-id="CKQTpUlWDgDKAAijQNxuhY">/image.php<span class="param" data-page-node-id="5eGSAuyiGxpmNvilrqZv0U">?key</span><span class="eq" data-page-node-id="SgFyQ2cUBvQGu0Q2GUvMZK">=</span><span class="val" data-page-node-id="vQD9moULLPAQZdLzwaO01C">壁纸_key</span><span class="param" data-page-node-id="1WXfxBEOEFBQBNy15l8gIM">&amp;size</span><span class="eq" data-page-node-id="NI0c34bNrMmKroQKeePOwB">=</span><span class="val" data-page-node-id="22vBxU5EEbQTvhs1OJME7Q">md</span></span></div>
+  <p class="note" data-page-node-id="KfFE9C77TuvlZ9Hihr5yDJ">key 来自 <code data-page-node-id="NOazULt9QpfKHhJXPx0DSH">random.php</code> 响应里的 <code data-page-node-id="qaLY0xhVY9S8X4oO2Hk1MB">key</code> 字段（即 MinIO 中的对象路径）。<code data-page-node-id="9zE5e4vZbAeOqegBKlrYSz">size</code> 控制返回尺寸，后端为机械硬盘，<strong data-page-node-id="lEKabEn6HpCLFD1zhBaAEY">优先用 <code data-page-node-id="TTFdiD6kPChL9pJ6kpXyVq">md</code>/<code data-page-node-id="aI5lEsbPXXOIVuDq9rQLA1">th</code> 可大幅降低 HDD 读取量与带宽</strong>；图片带不可变缓存（ETag + 1 年），重复访问命中浏览器缓存不再回源。</p>
+  <table data-page-node-id="MK0mPzZGyY7VNlPW17PucU">
+    <tr data-page-node-id="4nMyiavSxfQLTBMc9aMdAu"><th data-page-node-id="7Wzsib7VOoCVcOytvNB8vN">size</th><th data-page-node-id="BjAVrOQCLW2oeXeC8fcTCx">说明</th><th data-page-node-id="3ZVMaRuL5nNkRtmgz3CFaD">典型体积</th></tr>
+    <tr data-page-node-id="BjlMSxBkvRL2yQnyeOkmlA"><td data-page-node-id="JJUf8sjB1xPTivCGKTu9M8"><span class="param" data-page-node-id="wf7OFNKNtnKTQ7uJGFaaMv">original</span></td><td data-page-node-id="OMmaevT60dEdtHdUT2ybR4">原图（默认）</td><td data-page-node-id="4oiY7ud5LAU3xqDRT8YnM0">1–5 MB</td></tr>
+    <tr data-page-node-id="wSFlDS0S8Ddqyz6WKR6nj7"><td data-page-node-id="xcyJJY2LCTOg4bpU30nbBf"><span class="param" data-page-node-id="OCFDetZHdghlA82ncXprjq">md</span></td><td data-page-node-id="swP3qqSi8sOCplLW7QSsdh">中等（chevereto 预生成）</td><td data-page-node-id="FVmlHHv77lpXHawoOAMBA7">40–80 KB</td></tr>
+    <tr data-page-node-id="WkTsqaIlXWBkPJbddpQvFP"><td data-page-node-id="N1AsxbzQA8C5QzLET5rxaG"><span class="param" data-page-node-id="AUEQyrIbyocVkaaZB7Fazb">th</span></td><td data-page-node-id="TqNBHR1BBeJ3qQbC485XFK">缩略图（chevereto 预生成）</td><td data-page-node-id="8FdaWfguq3dBVsRPOH507B">28–56 KB</td></tr>
+  </table>
+  <div class="tip" data-page-node-id="dqc1LwdHhZQDaKdbOUAJnH">💡 也可在 <code data-page-node-id="NCENSpS0ASe2jH6M2ZHnAG">random.php</code> 上直接加 <code data-page-node-id="hF9GPw9CrlNDFUpGjiInM4">&amp;size=md</code>，其返回的 <code data-page-node-id="pY65gK3kfRzLHLJJhbJIlN">image_url</code> 会自动带上该尺寸。</div>
+</div>
+
+<!-- 参数总览 -->
+<div class="card" id="params" data-page-node-id="lVGfeRB8kW2KZXahRLE5At">
+  <h2 data-page-node-id="CkvAeBQyzxC1mDP9e5Cz2v">⚙️ 全部参数</h2>
+  <table data-page-node-id="t9tVtXJCLDiLmqRUsukA8a">
+    <tr data-page-node-id="TXS0hmjjs4N5WjGh5K129B"><th data-page-node-id="GiWmD7AHBNPihDLTBoyXNc">参数</th><th data-page-node-id="8qawLPMvzE9bIbejVaVf8h">必填</th><th data-page-node-id="6wV0FG4NU9yWxu6vlFR1m9">可选值</th><th data-page-node-id="xjv6dGFqNGHzM1VGTzsStZ">说明</th></tr>
+    <tr data-page-node-id="mk2fn2imCWJpDHfABYVaFg"><td data-page-node-id="itdJZbUxUpC7DDRpHe34Pq">format</td><td data-page-node-id="6t2LBUeDZlWMVb5K5IziWt">否</td><td data-page-node-id="y1jGiQO0liADrPquamXi7b">json</td><td data-page-node-id="S4BPRYaKhwHOqTEMBLtDKm">返回 JSON 而非图片</td></tr>
+    <tr data-page-node-id="BAsORxAGCpUz8IcXFgSYLI"><td data-page-node-id="7St3Jl7HUT0jGw3dzZjUr1">orientation</td><td data-page-node-id="EiydEwscZnVqRDX4eNXMz9">否</td><td data-page-node-id="2dhqssIeSXIKw8c5BWOLsF">landscape / portrait / auto</td><td data-page-node-id="2BGiM4FqRYkoLfCOS0Yozu">横竖屏筛选；在 wallpaper.php 中还会按 16:9 / 9:16 自动裁剪去黑边</td></tr>
+    <tr data-page-node-id="6fbFMkC0mIVTWFD4DxNjli"><td data-page-node-id="vfaTZRUzhJF0RJZoqCE9Be">ar</td><td data-page-node-id="85G0Qz9TBRW9AH4rKFyiZu">否</td><td data-page-node-id="ACXCxFNz11RP5SI6Wa7NIh">16:9 / 9:16 / 21:9 / 1:1 / 1920x1080</td><td data-page-node-id="MJ191hVM1TcWtnxC4Zl3Jz">wallpaper.php 与 image.php：按目标比例 cover 裁剪，消除铺图黑边</td></tr>
+    <tr data-page-node-id="hZS0qirlCsQ5Jr2Kbod1xj"><td data-page-node-id="JVXPUIE6ZpdMJZXoI9YUwk">max</td><td data-page-node-id="PVJ6AiKgiHkObqsAlGqaaT">否</td><td data-page-node-id="oL4UBkzbITGUHBfguOcSfY">320–7680</td><td data-page-node-id="Qeo3x93POaYEtKTLCcqFsJ">配合 ar 使用：裁剪后最长边上限（默认 2560，只缩小不放大）</td></tr>
+    <tr data-page-node-id="NsTEuEcZWtm2qabXuwfbEC"><td data-page-node-id="EU2FYfHu1weQXTDJ32O7Yv">crop</td><td data-page-node-id="L9XOzsj345ESt8tel3xrc9">否</td><td data-page-node-id="rLV7EGBws956q2NJicffJL">0 / false / no / off</td><td data-page-node-id="aQ1UtzZCOlQqaKCXLMYFzR">仅 wallpaper.php：显式关闭裁剪、直出原图（默认会自动按 16:9 铺满）</td></tr>
+    <tr data-page-node-id="EzZpRV1V2FOcsVQ4fppSmi"><td data-page-node-id="E5HBYfBd4Q3rCOX8iq5Wgq">mode</td><td data-page-node-id="vG98elwiyNviJGOTWAzaLe">否</td><td data-page-node-id="HsPg4dzzxot8UfMRYDiHlA">minio / chevereto</td><td data-page-node-id="C7kW45zfppbZqB4eciZ1R2">图源模式（默认 minio）</td></tr>
+    <tr data-page-node-id="vYkCqjbA3x239OrLpCujcY"><td data-page-node-id="GzSwZYtidgDKwZAX9ZkAGC">album</td><td data-page-node-id="ZEwW6EO2IYAvb6eKSj0qJb">否</td><td data-page-node-id="ZHMEhpKSCksZqZZBSnGuEA">相册 ID 或名称</td><td data-page-node-id="yp8OzDbCGLWOmIp9LuErN3">仅 chevereto 模式：只从该相册随机</td></tr>
+    <tr data-page-node-id="WYFoJ4vx124qMqRj33eW2B"><td data-page-node-id="xks7CPyZqwV5iTG1tIIrF9">action</td><td data-page-node-id="kHQZetBcPKJxK38KoKhZl8">否</td><td data-page-node-id="hZc8PCG8EUN6XMJYF0UiGT">albums</td><td data-page-node-id="FkPkqkS70fe54sxKpDZLYJ">仅 chevereto 模式：返回相册清单</td></tr>
+  </table>
+</div>
+
+<!-- 错误响应 -->
+<div class="card" data-page-node-id="AtTsOPsy1hWltp7AMPNHl7">
+  <h2 data-page-node-id="A2SOzGz3ObLsfrrYzLsLDG">⚠️ 错误响应</h2>
+  <pre data-page-node-id="bxC5LbMMzLWBQgA66kq7CE">{
+  "error": true,
+  "message": "未找到相册「xxx」，请用 ?action=albums 查看可用相册",
+  "available_albums": ["1:NSFW", "2:someacg", "..."]
+}</pre>
+</div>
+
+<footer data-page-node-id="POhsiI9xXj6PBc2XC78CfH">
+  <p data-page-node-id="209ZjFkhFkUH7DANOvI6dl">Powered by MinIO &amp; chevereto &amp; PHP · 自建壁纸库 · 相册每 10 分钟同步</p>
+</footer>
+</div>
+</section>
+
+<script>
+
+const API = '/random.php';
+const $ = (id) => document.getElementById(id);
+
+let currentAlbum = '';
+let currentOrient = 'any';
+let lastImageUrl = '';   // 预览用（中等尺寸 md，加载快、省 HDD 读取）
+let lastFullUrl = '';    // 打开原图用（原图 original）
+let lastAlbumName = '';  // 当前图片所属相册名（用于下载文件名）
+
+async function loadAlbums() {
+  try {
+    const res = await fetch(`${API}?mode=chevereto&action=albums`, { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    const albums = (data.albums || []).filter(a => a.count > 0);
+    albums.sort((a, b) => b.count - a.count);
+    $('albumCount').textContent = `共 ${albums.length} 个相册 · 更新于 ${new Date((data.updated || 0) * 1000).toLocaleString('zh-CN')}`;
+
+    const sel = $('albumSel');
+    $('albumGrid').innerHTML = '';   // 先清空，不然复位/重试时会与已有卡片并排堆叠
+    albums.forEach(a => {
+      const o = document.createElement('option');
+      o.value = a.id; o.textContent = `${a.name}（${a.count}）`;
+      sel.appendChild(o);
+      // grid card
+      const card = document.createElement('div');
+      card.className = 'album-card';
+      card.dataset.id = a.id;
+      card.innerHTML = `<div class="album-name">${escapeHtml(a.name)}</div>
+                        <div class="album-sub">${a.count} 张</div>
+                        <span class="tag">点击随机预览 →</span>`;
+      card.addEventListener('click', () => {
+        sel.value = a.id;
+        currentAlbum = String(a.id);
+        setActiveCard(a.id);
+        loadPreview();
+      });
+      $('albumGrid').appendChild(card);
+    });
+  } catch (e) {
+    $('albumCount').textContent = '相册加载失败';
+    $('albumGrid').innerHTML = `<div class="state">无法加载相册列表：${escapeHtml(e.message)}（请确认 chevereto 同步脚本与 JSON 是否正常）</div>`;
+  }
+}
+
+function setActiveCard(id) {
+  document.querySelectorAll('.album-card').forEach(c => {
+    c.classList.toggle('active', c.dataset.id === String(id));
+  });
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+async function loadPreview() {
+  const box = $('previewBox');
+  $('spinner').style.display = 'block';
+  $('previewImg').style.display = 'none';
+  $('previewMeta').textContent = '';
+  $('dlFab').disabled = true;
+  $('downloadBtn').disabled = true;
+
+  let url = `${API}?mode=chevereto&format=json&size=md`;
+  if (currentAlbum) url += `&album=${encodeURIComponent(currentAlbum)}`;
+  if (currentOrient && currentOrient !== 'any') url += `&orientation=${currentOrient}`;
+
+  try {
+    const res = await fetch(url + `&_=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) {
+      let msg = 'HTTP ' + res.status;
+      try { const ed = await res.json(); if (ed && ed.message) msg = ed.message; } catch (_) {}
+      throw new Error(msg);
+    }
+    const d = await res.json();
+    lastImageUrl = d.image_url || '';
+    lastAlbumName = d.album_name || '';
+    // 原图地址：把 size=md 换成 size=original（若无 size 则追加）
+    lastFullUrl = lastImageUrl.replace(/([?&]size=)md\b/, '$1original');
+    if (lastFullUrl === lastImageUrl && lastImageUrl && !/[?&]size=/.test(lastImageUrl)) {
+      lastFullUrl = lastImageUrl + (lastImageUrl.includes('?') ? '&' : '?') + 'size=original';
+    }
+    const img = $('previewImg');
+    img.onload = () => {
+      $('spinner').style.display = 'none';
+      img.style.display = 'block';
+      $('dlFab').disabled = false;
+      $('downloadBtn').disabled = false;
+    };
+    img.src = lastImageUrl;
+    const album = d.album_name ? ` · ${d.album_name}` : '';
+    const dim = (d.width && d.height) ? ` · ${d.width}×${d.height}` : '';
+    const ori = d.orientation ? ` · ${d.orientation}` : '';
+    $('previewMeta').textContent = `图源 ${d.source || ''}${album}${dim}${ori}`;
+  } catch (e) {
+    $('spinner').style.display = 'none';
+    $('previewMeta').textContent = '加载失败：' + e.message;
+  }
+}
+
+// events
+$('albumSel').addEventListener('change', (e) => {
+  currentAlbum = e.target.value;
+  setActiveCard(currentAlbum);
+  loadPreview();
+});
+$('orientSeg').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  currentOrient = b.dataset.v;
+  document.querySelectorAll('#orientSeg button').forEach(x => x.classList.toggle('active', x === b));
+  loadPreview();
+});
+$('reroll').addEventListener('click', loadPreview);
+$('openFull').addEventListener('click', () => { if (lastFullUrl) window.open(lastFullUrl, '_blank'); });
+$('previewImg').addEventListener('click', () => { if (lastFullUrl) window.open(lastFullUrl, '_blank'); });
+
+// 下载原图：fetch → blob 触发浏览器下载，免去「另存为」
+// 用 blob 而非裸锚点，可避免跨源（如页面在 192.168.x 打开、图链是 tangjn.cn）时浏览器内联打开而非下载。
+async function downloadWallpaper() {
+  if (!lastFullUrl) return;
+  // 文件名：相册名（若有）+ MinIO key 的文件名部分
+  let name = '';
+  try {
+    const u = new URL(lastFullUrl, location.href);
+    const key = u.searchParams.get('key') || '';
+    const base = key.split('/').pop() || 'wallpaper.jpg';
+    name = lastAlbumName ? (sanitizeName(lastAlbumName) + '_' + base) : base;
+  } catch (_) {
+    name = 'wallpaper.jpg';
+  }
+  try {
+    const res = await fetch(lastFullUrl, { cache: 'force-cache' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const blob = await res.blob();
+    const objUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = objUrl;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(objUrl), 2000);
+  } catch (e) {
+    // 兜底：直接新开标签页（可能被内联打开，用户仍可另存为）
+    window.open(lastFullUrl, '_blank');
+  }
+}
+
+function sanitizeName(s) {
+  return String(s).replace(/[\\/:*?"<>|]+/g, '_').replace(/\s+/g, '_').slice(0, 60);
+}
+
+$('downloadBtn').addEventListener('click', downloadWallpaper);
+$('dlFab').addEventListener('click', downloadWallpaper);
+
+/* ============================================================
+   一键设为桌面壁纸 —— 调用本机 127.0.0.1 的 wallpaper-agent
+   浏览器沙箱不允许网页改系统设置，所以这一步必须交给本机代理。
+   ============================================================ */
+const AGENT_KEY = 'wallpaperAgentBase';
+const DEFAULT_AGENT = 'http://127.0.0.1:5899';
+
+function getAgentBase() {
+  return (localStorage.getItem(AGENT_KEY) || DEFAULT_AGENT).replace(/\/+$/, '');
+}
+function agentApi(p) {
+  return getAgentBase() + p;
+}
+function writeLog(el, text, cls) {
+  el.className = 'setlog' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+}
+
+/**
+ * 生成「设为壁纸」用的图片地址。
+ * 关键：用当前预览这一张的 key 走 image.php，而不是走 wallpaper.php
+ *      —— 后者会重新随机一张，跟用户预览的根本不是同一张。
+ */
+function buildWallpaperUrl() {
+  if (!lastFullUrl) return '';
+  const ar = ($('arSel') && $('arSel').value) || '';
+  try {
+    const u = new URL(lastFullUrl, location.href);
+    u.searchParams.delete('ar');          // 避免重复叠加
+    if (ar) u.searchParams.set('ar', ar); // 需要时用 image.php 的裁剪能力去黑边
+    return u.toString();
+  } catch (_) {
+    return lastFullUrl + (ar ? (lastFullUrl.includes('?') ? '&' : '?') + 'ar=' + encodeURIComponent(ar) : '');
+  }
+}
+
+/* ── 访问者系统识别：离线时给出对应的安装命令 ── */
+function detectOS() {
+  const ua = navigator.userAgent || '';
+  if (/Windows/i.test(ua)) return 'win';
+  if (/Android/i.test(ua)) return 'android';
+  if (/iPhone|iPad|iPod/i.test(ua)) return 'ios';
+  if (/Macintosh|Mac OS X/i.test(ua)) return 'mac';
+  if (/Linux/i.test(ua)) return 'linux';
+  return 'unknown';
+}
+
+/** 首次运行来自网络的程序，各系统都会拦一次。这里给出放行办法（用 innerHTML 渲染） */
+const OS_NOTE = {
+  mac: 'macOS 的 Gatekeeper 会拦住从网上下载的程序。在「访达」里<strong>右键</strong>点刚下载的文件 → 选「打开」→ 再点一次「打开」，就会放行并自动安装。<strong>只此一次</strong>，之后不再提示。',
+  win: 'Windows SmartScreen 会提示「Windows 已保护你的电脑」。点「<strong>更多信息</strong>」→「<strong>仍要运行</strong>」即可，程序会自动完成安装。只此一次。',
+  linux: 'Linux 下从浏览器直接下载的文件会丢掉执行权限，所以这里给的是 <code>.zip</code>——用文件管理器解压后，解压出来的文件自带可执行权限，<strong>双击即可运行</strong>。若仍提示无法执行，右键 → 属性 → 勾选「允许作为程序执行」，或终端 <code>chmod +x 文件名</code>。',
+  android: '⚠️ 检测到你在手机上。手机系统不允许第三方随意更换壁纸，这个代理方案不适用——请直接在电脑上操作。',
+  ios: '⚠️ 检测到你在 iPhone/iPad 上。iOS 不支持此方案，请在 Mac 或 Windows 电脑上操作。',
+  unknown: '各系统首次运行来自网络的程序都会有一次安全提示，选「仍要运行 / 打开」放行即可。',
+};
+
+/** 各系统的一键安装命令：自动识别 CPU 架构 → 下载 → 赋权 → --install
+ *  用 location.origin 拼地址，换域名也不用改代码 */
+function agentCmdFor(os) {
+  const base = (location.origin || '') + '/agent';
+  switch (os) {
+    case 'mac':
+      // uname -m：Apple 芯片返回 arm64，Intel 返回 x86_64（映射成文件名里的 amd64）
+      return `a=$(uname -m); [ "$a" = "x86_64" ] && a=amd64; ` +
+        `curl -L -o wa "${base}/wallpaper-agent-darwin-$a" && chmod +x wa && ./wa --install`;
+    case 'linux':
+      return `a=$(uname -m); case "$a" in x86_64) a=amd64;; aarch64) a=arm64;; esac; ` +
+        `curl -L -o wa "${base}/wallpaper-agent-linux-$a" && chmod +x wa && ./wa --install`;
+    case 'win':
+      return `iwr -Uri "${base}/wallpaper-agent-windows-amd64.exe" -OutFile wa.exe; .\\wa.exe --install`;
+    default:
+      return `# 请在要换壁纸的那台电脑上打开本页，会自动生成对应系统的命令`;
+  }
+}
+
+/** 手动下载按钮的链接（架构无法从 UA 可靠判断，所以给出主推 + 备选） */
+function agentDownloadFor(os) {
+  const base = 'agent';
+  switch (os) {
+    case 'mac':
+      return {
+        // 必须下 zip：浏览器直接下载的二进制没有执行权限，双击打不开
+        href: `${base}/wallpaper-agent-darwin-arm64.zip`,
+        name: 'wallpaper-agent-darwin-arm64.zip',
+        label: 'macOS · Apple 芯片',
+        alts: 'Intel Mac 请下 <a href="agent/wallpaper-agent-darwin-amd64.zip" download>darwin-amd64.zip</a>',
+      };
+    case 'linux':
+      return {
+        href: `${base}/wallpaper-agent-linux-amd64.zip`,
+        name: 'wallpaper-agent-linux-amd64.zip',
+        label: 'Linux · x86_64',
+        alts: 'ARM 机器请下 <a href="agent/wallpaper-agent-linux-arm64.zip" download>linux-arm64.zip</a>',
+      };
+    case 'win':
+      return {
+        // exe 不受权限位影响，直接下载反而少一步解压
+        href: `${base}/wallpaper-agent-windows-amd64.exe`,
+        name: 'wallpaper-agent-windows-amd64.exe',
+        label: 'Windows · 64 位',
+        alts: '仅支持 64 位 Windows',
+      };
+    default:
+      return { href: `${base}/`, name: 'wallpaper-agent', label: '选择你的系统', alts: '' };
+  }
+}
+
+/** 通过 wallpaper:// 协议唤醒本机代理。
+ *  用一个隐藏 iframe 发起 —— 协议没注册时浏览器会静默忽略，不会把当前页面跳走。 */
+function launchAgentViaScheme() {
+  let f = document.getElementById('__agentLauncher');
+  if (!f) {
+    f = document.createElement('iframe');
+    f.id = '__agentLauncher';
+    f.style.display = 'none';
+    document.body.appendChild(f);
+  }
+  try {
+    f.src = 'wallpaper://ping?_=' + Date.now();
+  } catch (_) {
+    return false;
+  }
+  return true;
+}
+
+/** 显示离线引导 */
+function showAgentGuide() {
+  const g = $('agentGuide');
+  if (!g) return;
+  g.classList.add('show');
+  const os = detectOS();
+  const note = $('agentOsNote');
+  if (note) note.textContent = OS_NOTE[os] || OS_NOTE.unknown;
+
+  // 按系统生成「下载 + 安装」的一键命令与手动下载链接
+  const cmdEl = $('agentCmd');
+  if (cmdEl) cmdEl.textContent = agentCmdFor(os);
+  const dl = agentDownloadFor(os);
+  const dlBtn = $('agDlBtn');
+  if (dlBtn) {
+    dlBtn.href = dl.href;
+    dlBtn.setAttribute('download', dl.name);
+    dlBtn.textContent = '⬇ 手动下载：' + dl.name;
+  }
+  const altsEl = $('agDlAlts');
+  if (altsEl) altsEl.innerHTML = dl.alts || '';
+
+  // 步骤文案按系统定制（zip 与 exe 的操作不同）
+  const st = AGENT_STEPS[os];
+  if (st) {
+    const dl2 = $('agStepDl');
+    const run = $('agStepRun');
+    if (dl2) dl2.innerHTML = st.dl;
+    if (run) run.innerHTML = st.run;
+  }
+
+  const btn = $('connectAgentBtn');
+  if (btn) btn.style.display = (os === 'android' || os === 'ios') ? 'none' : '';
+}
+
+function hideAgentGuide() {
+  const g = $('agentGuide');
+  if (g) g.classList.remove('show');
+  const btn = $('connectAgentBtn');
+  if (btn) btn.style.display = 'none';
+}
+
+/** 检测本机代理是否在线 */
+async function checkAgent() {
+  const pill = $('agentPill');
+  const btn = $('setWallpaperBtn');
+  pill.dataset.state = 'checking';
+  pill.textContent = '正在检测本机代理…';
+
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 4000); // 代理没开时别让请求吊太久
+  try {
+    const res = await fetch(agentApi('/health'), { cache: 'no-store', signal: ctl.signal });
+    clearTimeout(timer);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const d = await res.json();
+    if (!d.ok || !d.supported) throw new Error('代理不支持当前系统');
+    pill.dataset.state = 'online';
+    pill.textContent = `代理已连接 · ${d.platform}`;
+    btn.disabled = false;
+    hideAgentGuide();
+    return true;
+  } catch (e) {
+    clearTimeout(timer);
+    pill.dataset.state = 'offline';
+    pill.textContent = '本机代理未运行';
+    btn.disabled = true;
+    showAgentGuide();
+    return false;
+  }
+}
+
+/**
+ * 「🔌 一键启动代理」：先尝试用协议唤醒，唤醒后重新探活。
+ * 这是代理没常驻时最省事的一步 —— 前提是该机器执行过 --install。
+ */
+async function connectAgent() {
+  const btn = $('connectAgentBtn');
+  const log = $('setLog');
+  const pill = $('agentPill');
+
+  btn.disabled = true;
+  btn.textContent = '正在唤醒…';
+  pill.dataset.state = 'checking';
+  pill.textContent = '正在唤醒本机代理…';
+  writeLog(log, '已发起 wallpaper:// 唤起。若系统弹出「是否允许打开」请点允许…');
+
+  launchAgentViaScheme();
+
+  // 给系统一点时间拉起进程，然后反复探活
+  for (let i = 0; i < 8; i++) {
+    await new Promise((r) => setTimeout(r, 600));
+    const ok = await checkAgent();
+    if (ok) {
+      writeLog(log, '代理已唤醒 ✓ 现在可以直接点「设为桌面壁纸」了', 'ok');
+      btn.disabled = false;
+      btn.textContent = '🔌 一键启动代理';
+      return;
+    }
+  }
+
+  btn.disabled = false;
+  btn.textContent = '🔌 一键启动代理';
+  writeLog(log, '没能唤醒代理 —— 说明这台电脑还没装过它。请按下方红色框里的步骤执行 --install（只需一次），之后开机自动常驻。', 'err');
+}
+
+/** 把当前预览的图设为桌面壁纸 */
+async function setDesktopWallpaper() {
+  const btn = $('setWallpaperBtn');
+  const log = $('setLog');
+  const target = buildWallpaperUrl();
+
+  if (!target) {
+    writeLog(log, '预览还没加载好，稍等一下再点', 'err');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = '正在设置…';
+  writeLog(log, '正在下载到本机并调用系统接口…');
+
+  try {
+    const res = await fetch(agentApi('/set'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: target }),
+    });
+    const d = await res.json().catch(() => ({ ok: false, error: '代理返回了非法响应' }));
+    if (!res.ok || !d.ok) throw new Error(d.error || ('HTTP ' + res.status));
+
+    const kb = d.bytes ? Math.round(d.bytes / 1024) : 0;
+    writeLog(log, `已设为桌面壁纸 ✓  ${d.method || ''}${kb ? ' · ' + kb + ' KB' : ''}`, 'ok');
+  } catch (e) {
+    let msg = e.message;
+    if (e.name === 'TypeError' || /failed to fetch/i.test(msg)) {
+      msg = '连不上本机代理。确认 wallpaper-agent 是否还在运行（见下方「一键设为桌面壁纸」说明）';
+    }
+    writeLog(log, '设置失败：' + msg, 'err');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🖥 设为桌面壁纸';
+  }
+}
+
+// 自定义代理地址
+if (localStorage.getItem(AGENT_KEY)) {
+  $('agentUrlInput').value = localStorage.getItem(AGENT_KEY);
+}
+$('agentUrlSave').addEventListener('click', async () => {
+  const v = ($('agentUrlInput').value || '').trim().replace(/\/+$/, '');
+  if (v) localStorage.setItem(AGENT_KEY, v);
+  else localStorage.removeItem(AGENT_KEY);
+  const ok = await checkAgent();
+  writeLog($('agentUrlLog'), ok ? '已保存并连接成功：' + getAgentBase() : '已保存，但仍连不上，检查地址与代理进程', ok ? 'ok' : 'err');
+});
+
+$('setWallpaperBtn').addEventListener('click', setDesktopWallpaper);
+$('connectAgentBtn').addEventListener('click', connectAgent);
+
+// 复制安装命令
+$('copyCmdBtn').addEventListener('click', async () => {
+  const cmd = ($('agentCmd') && $('agentCmd').textContent) || '';
+  const b = $('copyCmdBtn');
+  try {
+    await navigator.clipboard.writeText(cmd);
+    b.textContent = '✓ 已复制';
+  } catch (_) {
+    // 剪贴板 API 在非 HTTPS 下可能被拒，退化成选中文本
+    const r = document.createRange();
+    r.selectNodeContents($('agentCmd'));
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(r);
+    b.textContent = '请按 ⌘/Ctrl+C';
+  }
+  setTimeout(() => { b.textContent = '📋 复制'; }, 2000);
+});
+
+checkAgent();
+
+loadAlbums();
+loadPreview();
+
+/* 顶部导航：滚过首屏后出现彩虹进度条，长度 = 当前翻到第几屏 */
+(function () {
+  const root = document.documentElement;
+  let span = 1;           // 0% → 100% 对应的滚动距离（首屏顶部到文档区顶部）
+  let raf = 0;
+
+  const measure = () => {
+    const api = document.getElementById('api');
+    span = Math.max(1, (api ? api.offsetTop : document.body.scrollHeight) - window.innerHeight);
+  };
+  const paint = () => {
+    raf = 0;
+    const y = window.scrollY;
+    const p = Math.min(1, y / span);                       // 翻页进度 0→1
+    // 翻完五屏进入文档区后，线随阅读淡出，不跟正文抢注意力
+    const fade = Math.min(1, Math.max(0, (y - span) / (window.innerHeight * 1.5)));
+    root.style.setProperty('--spc', ((1 - p) * 100).toFixed(2) + '%');
+    root.style.setProperty('--bar-o', (Math.min(.95, p * 7) * (1 - fade)).toFixed(3));
+  };
+  const on = () => { if (!raf) raf = requestAnimationFrame(paint); };
+
+  window.addEventListener('scroll', on, { passive: true });
+  window.addEventListener('resize', () => { measure(); on(); }, { passive: true });
+  window.addEventListener('load', () => { measure(); on(); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { measure(); on(); });
+
+  measure(); paint();
+})();
+
+/* ============================================================
+   大屏光场：背景直接取图库壁纸，色板由图片主色推导
+   ============================================================ */
+(function lightField() {
+  const cv = $('gl');
+  const gl = cv.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'high-performance' });
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const secs = Array.from(document.querySelectorAll('section.hero-sec'));
+  const N = secs.length;
+
+  if (!gl) { document.body.classList.add('no-gl'); window.dispatchEvent(new Event('heroready')); return; }
+
+  /* ---------- shader ---------- */
+  const VS = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
+  const FS = `
+precision highp float;
+uniform vec2 R;
+uniform float T, hue, split, pmix;
+uniform sampler2D PA, PB;
+uniform vec3 bg, c[5], b[5], m, k;
+
+vec3 baseCol(vec2 p){
+  vec2 uv = vec2(p.x * (R.y / R.x) + .5, .5 - p.y);
+  vec3 ph = mix(texture2D(PA, uv, 4.2).rgb, texture2D(PB, uv, 4.2).rgb, pmix);
+  return mix(bg, ph, .29);
+}
+vec3 blobs(vec2 p){
+  vec3 col = baseCol(p);
+  for (int i = 0; i < 5; i++){
+    float d = length(p - b[i].xy) / b[i].z;
+    col = mix(col, c[i], exp(-d * d * 1.2) * .69);
+  }
+  return col;
+}
+vec3 hr(vec3 c, float a){
+  vec3 u = vec3(.57735);
+  return c * cos(a) + cross(u, c) * sin(a) + u * dot(u, c) * (1. - cos(a));
+}
+void main(){
+  vec2 p = (gl_FragCoord.xy - .5 * R) / R.y;
+  vec2 dk = p - k.xy; float dd = length(dk);
+  vec2 q = p + normalize(dk + 1e-5) * sin(dd * 40. - k.z * 7.) * .014 * exp(-k.z * 1.5) * exp(-dd * 2.);
+  vec2 dm = q - m.xy; float dl = length(dm); vec2 dir = normalize(dm + 1e-5);
+  float s = split * (.35 + exp(-dl * dl * 6.) * 1.4);
+  vec3 col = vec3(blobs(q + dir * s).r, blobs(q).g, blobs(q - dir * s).b);
+  col += vec3(1., .85, .6) * exp(-dl * dl * 40.) * m.z * .28;
+  col = hr(col, hue);
+  col *= vec3(1.035, 1., .955);          /* 色温回暖：抵消图库取色偏冷偏灰 */
+  col = mix(col, vec3(1., .955, .895), .15);
+  float n = fract(sin(dot(gl_FragCoord.xy + floor(T * 10.), vec2(12.9898, 78.233))) * 43758.5453);
+  col += (n - .5) * .07;
+  gl_FragColor = vec4(col, 1.);
+}`;
+
+  function compile(type, src) {
+    const o = gl.createShader(type);
+    gl.shaderSource(o, src); gl.compileShader(o);
+    if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o));
+    return o;
+  }
+  let pr;
+  try {
+    pr = gl.createProgram();
+    gl.attachShader(pr, compile(gl.VERTEX_SHADER, VS));
+    gl.attachShader(pr, compile(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(pr);
+    gl.useProgram(pr);
+  } catch (e) {
+    document.body.classList.add('no-gl'); return;
+  }
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const aLoc = gl.getAttribLocation(pr, 'a');
+  gl.enableVertexAttribArray(aLoc);
+  gl.vertexAttribPointer(aLoc, 2, gl.FLOAT, false, 0, 0);
+
+  const U = {};
+  ['R', 'T', 'hue', 'split', 'pmix', 'bg', 'c[0]', 'b[0]', 'm', 'k', 'PA', 'PB']
+    .forEach(n => { U[n] = gl.getUniformLocation(pr, n); });
+
+  /* ---------- 画布尺寸 ---------- */
+  let W = 0, H = 0, dpr = 1;
+  function size() {
+    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    gl.viewport(0, 0, cv.width, cv.height);
+  }
+  size();
+  window.addEventListener('resize', size);
+
+  /* ---------- 颜色工具 ---------- */
+  const cl = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lr = (a, b, f) => a + (b - a) * f;
+
+  function rgb2hsl(r, g, b) {
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    let h = 0;
+    if (d) {
+      if (mx === r) h = ((g - b) / d) % 6;
+      else if (mx === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      h /= 6; if (h < 0) h += 1;
+    }
+    const l = (mx + mn) / 2;
+    const s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+    return [h, s, l];
+  }
+  function hsl2rgb(h, s, l) {
+    const c = (1 - Math.abs(2 * l - 1)) * s;
+    const x = c * (1 - Math.abs(((h * 6) % 2) - 1));
+    const m0 = l - c / 2;
+    let r = 0, g = 0, b = 0;
+    const seg = Math.floor(h * 6) % 6;
+    if (seg === 0) { r = c; g = x; }
+    else if (seg === 1) { r = x; g = c; }
+    else if (seg === 2) { g = c; b = x; }
+    else if (seg === 3) { g = x; b = c; }
+    else if (seg === 4) { r = x; b = c; }
+    else { r = c; b = x; }
+    return [r + m0, g + m0, b + m0];
+  }
+
+  /* 简易 k-means：拿到一张图里最主的几个色 */
+  function dominant(px, k, iters) {
+    const cent = [];
+    for (let i = 0; i < k; i++) cent.push(px[Math.floor(i * px.length / k)].slice());
+    const asg = new Array(px.length).fill(0);
+    for (let it = 0; it < iters; it++) {
+      for (let i = 0; i < px.length; i++) {
+        let best = 0, bd = 1e9;
+        for (let j = 0; j < k; j++) {
+          const dr = px[i][0] - cent[j][0], dg = px[i][1] - cent[j][1], db = px[i][2] - cent[j][2];
+          const d = dr * dr + dg * dg + db * db;
+          if (d < bd) { bd = d; best = j; }
+        }
+        asg[i] = best;
+      }
+      const sum = Array.from({ length: k }, () => [0, 0, 0, 0]);
+      for (let i = 0; i < px.length; i++) {
+        const a = asg[i];
+        sum[a][0] += px[i][0]; sum[a][1] += px[i][1]; sum[a][2] += px[i][2]; sum[a][3]++;
+      }
+      for (let j = 0; j < k; j++) {
+        if (sum[j][3]) cent[j] = [sum[j][0] / sum[j][3], sum[j][1] / sum[j][3], sum[j][2] / sum[j][3]];
+      }
+    }
+    const cnt = new Array(k).fill(0);
+    asg.forEach(a => cnt[a]++);
+    return cent.map((c, i) => ({ c, n: cnt[i] })).sort((x, y) => y.n - x.n);
+  }
+
+  const FALLBACK = ['#7b8fe6', '#ff9a62', '#ffb3c1', '#c7b8f0', '#ffd2b0'];
+
+  function palette(img) {
+    const S = 44;
+    const c = document.createElement('canvas');
+    c.width = c.height = S;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    const sc = Math.max(S / img.width, S / img.height);
+    const w = img.width * sc, h = img.height * sc;
+    g.drawImage(img, (S - w) / 2, (S - h) / 2, w, h);
+    const d = g.getImageData(0, 0, S, S).data;
+
+    const px = [];
+    let ar = 0, ag = 0, ab = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i] / 255, gg = d[i + 1] / 255, b = d[i + 2] / 255;
+      px.push([r, gg, b]);
+      ar += r; ag += gg; ab += b;
+    }
+    const n = px.length;
+    ar /= n; ag /= n; ab /= n;
+
+    const [bh, bs] = rgb2hsl(ar, ag, ab);
+    // 灰图也要有一层暖纸色，否则整屏发灰
+    let bhh = bh, bss = cl(bs * 1.2 + .18, .28, .58);
+    if (bss < .22) { bhh = .085; bss = .32; }   // 近灰图：兜底暖奶油底色
+    const bg = hsl2rgb(bhh, bss, .945);
+
+    const tops = dominant(px, 6, 5).filter(o => o.n > n * 0.02).slice(0, 5);
+
+    const cols = [];
+    for (let i = 0; i < 5; i++) {
+      if (!tops[i]) { cols.push(FALLBACK[i]); continue; }
+      let [h, s, l] = rgb2hsl(...tops[i].c);
+      // 同一张图里取出的色往往同相，稍微推开色相，光斑才有层次
+      if (s < .07) { h = (h + i * .12) % 1; s = .5; }
+      s = cl(s * 1.45 + .22, .46, .92);
+      h = (h + i * .042) % 1;
+      l = .64 + (i % 2 ? .05 : 0);
+      const [r, g2, b2] = hsl2rgb(h, s, l);
+      cols.push('#' + [r, g2, b2].map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join(''));
+    }
+    return { bg: [bg[0], bg[1], bg[2]], cols };
+  }
+
+  /* ---------- 场景 ---------- */
+  const POS = [
+    [[-.20, -.05, .27], [.20, .20, .20], [.04, -.26, .20], [.32, -.12, .17], [-.30, .26, .20]],
+    [[.06, .00, .24], [-.38, -.12, .27], [.00, -.14, .28], [.22, .12, .16], [-.15, .22, .14]],
+    [[.00, .27, .30], [.00, -.27, .30], [.00, .00, .09], [.30, .12, .13], [-.30, -.14, .13]],
+    [[-.08, .00, .27], [.12, .04, .24], [.06, .13, .15], [.24, -.10, .19], [-.22, -.16, .14]],
+    [[-.25, .10, .22], [.25, -.10, .24], [.00, .25, .17], [.10, -.28, .19], [-.05, .00, .15]]
+  ];
+  const ANCH = [.022, .092, .138, .502, .782];   /* 粉 / 橙 / 黄 / 青 / 紫 */
+  const hex2rgb = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16) / 255);
+
+  const SC = [];
+  let items = [];
+  let heroEnd = 1;
+
+  function loadImg(src) {
+    return new Promise((res, rej) => {
+      const im = new Image();
+      im.onload = () => res(im);
+      im.onerror = rej;
+      im.src = src;
+    });
+  }
+
+  function mkTex() {
+    const t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return t;
+  }
+  const texA = mkTex(), texB = mkTex();
+  let curA = -1, curB = -1;
+  const uploadCv = document.createElement('canvas');
+  uploadCv.width = uploadCv.height = 512;
+  const upCtx = uploadCv.getContext('2d');
+
+  function upload(tex, img) {
+    const S = 512;
+    const sc = Math.max(S / img.width, S / img.height);
+    const w = img.width * sc, h = img.height * sc;
+    upCtx.clearRect(0, 0, S, S);
+    upCtx.drawImage(img, (S - w) / 2, (S - h) / 2, w, h);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, uploadCv);
+    gl.generateMipmap(gl.TEXTURE_2D);
+  }
+
+  async function buildScenes(list) {
+    const picks = list.slice(0, 5);
+    const PALS = [], IMGS = [];
+    for (const it of picks) {
+      try {
+        const img = await loadImg(it.md);
+        IMGS.push(img);
+        PALS.push(palette(img));
+      } catch (e) { /* 单张失败就跳过 */ }
+    }
+    if (!PALS.length) return;
+
+    for (let i = 0; i < PALS.length; i++) {
+      const pos = new Float32Array(15);
+      POS[i % POS.length].forEach((p, k) => {
+        pos[k * 3] = p[0]; pos[k * 3 + 1] = p[1]; pos[k * 3 + 2] = p[2];
+      });
+      // 五团光分别取自五张不同壁纸的主色 —— 一屏里才有冷暖层次
+      const cols = new Float32Array(15);
+      for (let k = 0; k < 5; k++) {
+        let [h, sa, l] = rgb2hsl(...hex2rgb(PALS[(i + k) % PALS.length].cols[k % 5]));
+        // 色相锚定：把每团光拉向 pen 的纸感骨架（粉/橙/黄/青/紫），
+        // 但只拉 72%，原图色相基因仍在 —— 图库再跳也不会跳出水彩色域
+        let d = h - ANCH[k]; d -= Math.round(d);
+        h = ((ANCH[k] + d * .28) % 1 + 1) % 1;
+        sa = cl(sa * .95 + .07, .38, .66);      // 粉彩，不出霓虹
+        l = cl(l * .35 + .48, .64, .77);        // 压向浅纸调
+        const c = hsl2rgb(h, sa, l);
+        cols[k * 3] = c[0]; cols[k * 3 + 1] = c[1]; cols[k * 3 + 2] = c[2];
+      }
+      SC.push({
+        img: IMGS[i] || IMGS[0],
+        bg: new Float32Array(PALS[i].bg),
+        cols,
+        pos,
+        sp: 0.003 + i * 0.0018,
+      });
+    }
+  }
+
+  /* ---------- 花瓣 ---------- */
+  let uid = 0;
+  /** 纯色花瓣（形状照 pen），颜色来自该花对应的壁纸主色 */
+  function flower(n, col) {
+    const rx = n > 7 ? 15 : 21;
+    let s = '';
+    for (let i = 0; i < n; i++) {
+      s += `<ellipse cx="0" cy="-46" rx="${rx}" ry="48" transform="rotate(${i * 360 / n})"/>`;
+    }
+    return `<svg viewBox="-100 -100 200 200" aria-hidden="true">`
+      + `<g class="pt" fill="${col}" fill-opacity=".62">${s}</g>`
+      + `<circle r="8" fill="#fff" fill-opacity=".85" style="pointer-events:none"/></svg>`;
+  }
+
+  const FL = [
+    [0, 58, 10, 42, 5, 1], [0, 4, 60, 28, 7, .6],
+    [1, 8, 16, 38, 8, .8], [1, 56, 54, 44, 6, 1.1],
+    [2, 54, 10, 36, 9, 1], [2, 8, 56, 26, 6, .7],
+    [3, 54, 44, 40, 5, 1], [3, 6, 10, 26, 7, .7],
+    [4, 64, 16, 40, 6, 1], [4, 6, 58, 26, 8, .8],
+  ];
+  const fls = [];
+
+  function buildFlowers(picks) {
+    FL.forEach((f, idx) => {
+      const it = picks[idx % picks.length];
+      if (!it) return;
+      const d = document.createElement('div');
+      d.className = 'fw';
+      d.style.cssText = `left:${f[1]}%;top:${f[2]}%;width:${f[3]}vw`;
+      const sc = SC[idx % Math.max(1, SC.length)];
+      const rgb = sc ? sc.cols.slice((idx % 5) * 3, (idx % 5) * 3 + 3) : [.55, .6, .9];
+      const tint = `rgb(${rgb.map(v => Math.round(v * 255)).join(',')})`;
+      d.innerHTML = flower(f[4], tint);
+      secs[f[0]].appendChild(d);
+      const o = { el: d, svg: d.firstChild, depth: f[5], b: 0, bt: 0, h: 0, ht: 0, base: (idx * 37) % 60 };
+      d.querySelector('.pt').addEventListener('click', (e) => {
+        e.stopPropagation();
+        o.bt = o.bt ? 0 : 1;
+        o.ht += 70;
+      });
+      fls.push(o);
+    });
+  }
+
+  /* ---------- 导航点 ---------- */
+  const dotsBox = $('dots');
+  function buildDots() {
+    dotsBox.innerHTML = '';
+    secs.forEach((s, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('aria-label', 'Go to section ' + (i + 1));
+      b.onclick = () => s.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      dotsBox.appendChild(b);
+    });
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('aria-label', 'API 示例');
+    b.onclick = () => $('api').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    dotsBox.appendChild(b);
+  }
+  const dots = () => Array.from(dotsBox.children);
+
+  /* ---------- 指针 / 交互 ---------- */
+  const bl = Array.from({ length: 5 }, () => ({ x: 0, y: 0, vx: 0, vy: 0 }));
+  let sm = 0, hue = 0, hueT = 0, grab = -1, down = null, ct = -99, vel = 0, lastY = window.scrollY;
+  let clk = { x: 0, y: 0 };
+  const ptr = { x: 0, y: 0, sx: 0, sy: 0, on: 0, g: 0, speed: 0 };
+  const toG = (e) => ({ x: (e.clientX - W / 2) / H, y: -(e.clientY - H / 2) / H });
+
+  window.addEventListener('pointermove', (e) => {
+    const g = toG(e);
+    ptr.speed = Math.hypot(g.x - ptr.x, g.y - ptr.y);
+    ptr.x = g.x; ptr.y = g.y; ptr.on = 1;
+    bf.tx = e.clientX; bf.ty = e.clientY;
+    $('hint').style.opacity = 0;
+  });
+  window.addEventListener('pointerdown', (e) => {
+    if (e.target.closest && e.target.closest('.api-doc')) return;
+    const g = toG(e);
+    ptr.x = g.x; ptr.y = g.y; ptr.on = 1;
+    down = { x: e.clientX, y: e.clientY };
+    let best = 9, bi = -1;
+    bl.forEach((o, i) => { const d = Math.hypot(o.x - g.x, o.y - g.y); if (d < best) { best = d; bi = i; } });
+    grab = best < .6 ? bi : -1;
+    if (grab > -1) document.body.classList.add('drag');
+    clk = { x: g.x, y: g.y };
+    ct = performance.now();
+    $('hint').style.opacity = 0;
+  });
+  const up = (e) => {
+    if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 7) hueT += .7;
+    down = null; grab = -1; document.body.classList.remove('drag');
+  };
+  window.addEventListener('pointerup', up);
+  window.addEventListener('pointercancel', up);
+
+  const turnBtn = $('turn');
+  if (turnBtn) turnBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    hueT += .7; ct = performance.now(); clk = { x: 0, y: 0 };
+  });
+
+  /* ---------- 蝴蝶 ---------- */
+  const bf = { x: -200, y: -200, tx: window.innerWidth * .7, ty: window.innerHeight * .3, vx: 0 };
+  const wl = $('wl'), wr = $('wr'), bfEl = $('bf');
+
+  /* ---------- 主循环 ---------- */
+  let running = true;
+  document.addEventListener('visibilitychange', () => { running = !document.hidden; });
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (!SC.length) return;
+
+    const apiTop = $('api').offsetTop;
+    const onDocs = window.scrollY > apiTop - 80;
+    if (!running || onDocs) return;
+
+    const t = now / 1000;
+    const asp = W / H;
+    const target = cl(window.scrollY / Math.max(1, heroEnd), 0, 1) * (N - 1);
+    vel = vel * .9 + Math.abs(window.scrollY - lastY) / H * .4;
+    lastY = window.scrollY;
+    sm += (target - sm) * .07;
+
+    const i = Math.min(N - 2, Math.floor(sm));
+    const f0 = sm - i, f = f0 * f0 * (3 - 2 * f0);
+    const A = SC[i], B = SC[Math.min(SC.length - 1, i + 1)];
+
+    const bg = new Float32Array(3), C = new Float32Array(15), P = new Float32Array(15);
+    for (let k = 0; k < 3; k++) bg[k] = lr(A.bg[k], B.bg[k], f);
+    for (let k = 0; k < 15; k++) { C[k] = lr(A.cols[k], B.cols[k], f); P[k] = lr(A.pos[k], B.pos[k], f); }
+
+    if (curA !== i) { upload(texA, A.img); curA = i; }
+    if (curB !== i + 1) { upload(texB, B.img); curB = i + 1; }
+
+    /* 当前段落高亮 */
+    let ai = 0, am = 9e9;
+    secs.forEach((s, k) => {
+      const r = s.getBoundingClientRect();
+      const dm = Math.abs(r.top + r.height / 2 - H / 2);
+      if (dm < am) { am = dm; ai = k; }
+    });
+    dots().forEach((d, k) => d.classList.toggle('on', k === ai));
+
+    /* 光斑物理 */
+    ptr.sx += (ptr.x - ptr.sx) * .14;
+    ptr.sy += (ptr.y - ptr.sy) * .14;
+    ptr.g += (ptr.on - ptr.g) * .05;
+    ptr.speed *= .9;
+    hue += (hueT - hue) * .05;
+
+    const bArr = new Float32Array(15);
+    bl.forEach((o, k) => {
+      const hx = P[k * 3] * asp + Math.sin(t * .3 + k * 1.7) * .04;
+      const hy = P[k * 3 + 1] + Math.cos(t * .27 + k * 2.1) * .035;
+      let tx = hx, ty = hy, st = .012;
+      if (grab === k) { tx = ptr.x; ty = ptr.y; st = .14; }
+      else if (ptr.on) {
+        const dx = ptr.x - o.x, dy = ptr.y - o.y, d = Math.hypot(dx, dy);
+        if (d < .5) { o.vx += dx * .0007; o.vy += dy * .0007; }
+      }
+      o.vx = (o.vx + (tx - o.x) * st) * .86;
+      o.vy = (o.vy + (ty - o.y) * st) * .86;
+      o.x += o.vx; o.y += o.vy;
+      bArr[k * 3] = o.x; bArr[k * 3 + 1] = o.y;
+      bArr[k * 3 + 2] = P[k * 3 + 2] * (1 + .06 * Math.sin(t * .8 + k)) * (grab === k ? 1.15 : 1);
+    });
+
+    gl.useProgram(pr);
+    gl.uniform2f(U.R, cv.width, cv.height);
+    gl.uniform1f(U.T, t);
+    gl.uniform1f(U.hue, hue);
+    gl.uniform1f(U.split, A.sp + vel * .05 + ptr.speed * .2 * (grab > -1 ? 1 : .3));
+    gl.uniform1f(U.pmix, f);
+    gl.uniform3fv(U.bg, bg);
+    gl.uniform3fv(U['c[0]'], C);
+    gl.uniform3fv(U['b[0]'], bArr);
+    gl.uniform3f(U.m, ptr.sx, ptr.sy, ptr.g);
+    gl.uniform3f(U.k, clk.x, clk.y, (now - ct) / 1000);
+
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texA); gl.uniform1i(U.PA, 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texB); gl.uniform1i(U.PB, 1);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    /* 花瓣：越靠画面中心越实，边缘散焦 */
+    fls.forEach(o => {
+      const r = o.el.getBoundingClientRect();
+      const d = ((r.top + r.height / 2) - H / 2) / H;
+      const ad = Math.abs(d);
+      o.b += (o.bt - o.b) * .09;
+      o.h += (o.ht - o.h) * .08;
+      // 模糊量跟花朵实际尺寸挂钩：桌面 600px 大花 30px 散焦，
+      // 手机 174px 小花也 30px 就糊成雾了，必须按比例收缩
+      const kw = cl(r.width / 560, .26, 1.2);
+      const blur = Math.min(30, (1.2 + Math.pow(ad * 2.4, 1.6) * 22 * o.depth) * kw);
+      o.svg.style.transform = `translateY(${(-d * 70 * o.depth).toFixed(1)}px) rotate(${(o.base + d * 55 + o.b * 50 + t * 2).toFixed(1)}deg) scale(${(1 + o.b * .4 + (1 - Math.min(1, ad)) * .06).toFixed(3)})`;
+      o.svg.style.filter = `blur(${blur.toFixed(1)}px) hue-rotate(${(o.h + hue * 57).toFixed(0)}deg)`;
+      o.svg.style.opacity = cl(1.02 - ad * .55, .2, .92);
+    });
+
+    /* 文案：离中心越远越淡 */
+    document.querySelectorAll('.copy').forEach(c => {
+      const r = c.getBoundingClientRect();
+      const d = ((r.top + r.height / 2) - H / 2) / H;
+      c.style.opacity = cl(1.15 - Math.abs(d) * 1.7, 0, 1);
+      c.style.transform = `translateY(${(d * -30).toFixed(1)}px)`;
+    });
+
+    /* 蝴蝶跟随指针 */
+    const px = bf.tx + Math.cos(t * 1.3) * 40;
+    const py = bf.ty + Math.sin(t * 1.7) * 30 - 60;
+    const ox = bf.x;
+    bf.x += (px - bf.x) * .035;
+    bf.y += (py - bf.y) * .035;
+    bf.vx += ((bf.x - ox) - bf.vx) * .1;
+    const flap = .3 + .7 * Math.abs(Math.sin(t * (9 + Math.min(14, Math.abs(bf.vx) * 4))));
+    wl.setAttribute('transform', `scale(${flap},1)`);
+    wr.setAttribute('transform', `scale(${flap},1)`);
+    bfEl.style.transform = `translate(${(bf.x - 42).toFixed(1)}px,${(bf.y - 42).toFixed(1)}px) rotate(${cl(bf.vx * 4, -35, 35).toFixed(1)}deg)`;
+    bfEl.style.filter = `hue-rotate(${(hue * 57).toFixed(0)}deg) drop-shadow(0 4px 10px rgba(80,100,220,.25))`;
+  }
+  requestAnimationFrame(frame);
+
+  /* ---------- 启动 ---------- */
+  (async function boot() {
+    buildDots();
+    heroEnd = secs[N - 1].offsetTop || 1;
+    window.addEventListener('resize', () => { heroEnd = secs[N - 1].offsetTop || 1; });
+
+    try {
+      const q = new URLSearchParams({
+        mode: 'chevereto', action: 'list', format: 'json',
+        per_page: '12', sort: 'random', seed: String(Math.floor(Math.random() * 999999) + 1),
+      });
+      const r = await fetch(`${API}?${q}`, { cache: 'no-store' });
+      const d = await r.json();
+      items = d.items || [];
+      if (!items.length) throw new Error('empty');
+
+      const st = $('statTotal');
+      if (st && d.total) st.textContent = Number(d.total).toLocaleString();
+
+      await buildScenes(items);
+      buildFlowers(items);
+
+      /* 首帧把光斑摆到位，避免从中心炸开 */
+      bl.forEach((o, k) => {
+        o.x = SC[0].pos[k * 3] * (W / H);
+        o.y = SC[0].pos[k * 3 + 1];
+      });
+      window.dispatchEvent(new Event('heroready'));   // 光场备好，撤加载页
+    } catch (e) {
+      document.body.classList.add('no-gl');
+      window.dispatchEvent(new Event('heroready'));
+    }
+  })();
+})();
+</script>
+
+<!-- ================= 回到顶部 =================
+     From Uiverse.io by waliddu001 - https://uiverse.io/waliddu001/orange-panther-33
+     MIT License, Copyright (c) vinodjangid07 (Vinod Jangid), waliddu001 -->
+<button class="ubtn off" id="toTop" type="button" aria-label="回到页面顶部" title="回到顶部">
+  <svg viewBox="0 0 384 512" aria-hidden="true" focusable="false">
+    <path d="M214.6 41.4c-12.5-12.5-32.8-12.5-45.3 0l-160 160c-12.5 12.5-12.5 32.8 0 45.3s32.8 12.5 45.3 0L160 141.2V448c0 17.7 14.3 32 32 32s32-14.3 32-32V141.2L329.4 246.6c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3l-160-160z"></path>
+  </svg>
+</button>
+<script>
+(function () {
+  var b = document.getElementById('toTop');
+  var smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var on = function () {
+    b.classList.toggle('off', window.scrollY < window.innerHeight * 1.2);
+  };
+  window.addEventListener('scroll', on, { passive: true });
+  b.addEventListener('click', function () {
+    window.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'auto' });
+  });
+  on();
+})();
+</script>
+</body>
+</html>

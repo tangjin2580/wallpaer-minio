@@ -1,0 +1,20 @@
+# macOS
+.DS_Store
+
+# 凭据：docker-compose.yml 从此文件读取 CHEVERETO_DB_PASS
+.env
+
+# 运行时缓存（random.php / lib_image.php 生成的列表缓存与裁剪缓存）
+cache/
+*.bin
+
+# 本地改动前备份
+backup/
+.workbuddy/
+
+# 抓取下来的测试样本（原图/中图/缩略图）
+p_*.jpg
+s_*.jpg
+
+# Go agent 编译产物（源码在 wallpaper-agent-go/，dist 由 build.sh 生成）
+wallpaper-agent-go/dist/
