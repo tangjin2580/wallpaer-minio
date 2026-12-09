@@ -26,7 +26,7 @@ header('Cache-Control: no-cache, must-revalidate');
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>壁纸墙 · 随机壁纸图库</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.92em' font-size='88'%3E%F0%9F%96%BC%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%233C91E6'/%3E%3Cpath d='M12 44l13-15 9 10 7-8 11 13z' fill='%23fff'/%3E%3Ccircle cx='42' cy='20' r='5' fill='%23fff'/%3E%3C/svg%3E">
 <style>
   :root {
     --bg: #08090c;
