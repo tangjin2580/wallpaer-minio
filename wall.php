@@ -1162,33 +1162,50 @@ async function checkAgent() {
     clearTimeout(timer);
     S.agentOnline = false;
   }
+  // 关键：公网 http 页面里 fetch 本机 127.0.0.1 会被浏览器 Local Network Access
+  // 直接掐掉，探活必然失败。但「设为壁纸」已改走 wallpaper:// 协议（属于导航，
+  // 不受 LNA 限制），所以按钮绝不能因探活失败就禁用——否则永远点不了。
+  // 探活结果只作为提示文案，不再锁按钮。
   document.querySelectorAll('#btnSetFlip, #lbSet').forEach(b => {
-    b.disabled = !S.agentOnline;
-    if (!S.agentOnline) b.title = '本机代理未运行（回到 API 首页可一键安装）';
+    b.disabled = false;
+    b.title = S.agentOnline
+      ? '设为桌面壁纸（本机代理在线）'
+      : '设为桌面壁纸 · 点击唤起本机代理（浏览器若提示请点「允许」）';
   });
+}
+
+/**
+ * 用隐藏 <a> 触发 wallpaper:// 协议。
+ * 协议唤起属于「导航」而非 fetch，绕开浏览器对「公网页面 → 127.0.0.1」的
+ * Local Network Access 拦截；exe 端自带兜底（服务没起也会自己下载+设置）。
+ * 用 a.click() 而非 iframe：Chrome 对链接点击的协议导航最可靠，且不会跳走当前页。
+ */
+function launchViaScheme(action, target) {
+  const q = target ? 'url=' + encodeURIComponent(target) : '_=' + Date.now();
+  const scheme = 'wallpaper://' + action + '?' + q;
+  try {
+    const a = document.createElement('a');
+    a.href = scheme;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => a.remove(), 1000);
+    return true;
+  } catch (_) {
+    return false;
+  }
 }
 
 async function setWallpaper(it) {
   if (!it) return;
-  if (!S.agentOnline) {
-    toast('本机代理未运行 —— 回 API 首页点「一键启动代理」', 'err');
-    return;
-  }
   // 按本机屏幕比例裁一刀，铺满不黑边
   const ar = `${window.screen.width}x${window.screen.height}`;
   const url = it.full + '&ar=' + encodeURIComponent(ar) + '&max=3840';
-  toast('正在下载并设置…');
-  try {
-    const r = await fetch(agentBase() + '/set', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url }),
-    });
-    const d = await r.json().catch(() => ({ ok: false, error: '代理返回非法响应' }));
-    if (!r.ok || !d.ok) throw new Error(d.error || ('HTTP ' + r.status));
-    toast('已设为桌面壁纸 ✓', 'ok');
-  } catch (e) {
-    toast('设置失败：' + e.message, 'err');
+  const ok = launchViaScheme('set', url);
+  if (ok) {
+    toast('已请求本机代理 · 浏览器若提示请点「允许」，稍后看桌面', 'ok');
+  } else {
+    toast('无法唤起本机代理 —— 请确认已安装', 'err');
   }
 }
 

@@ -28,6 +28,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -362,6 +363,24 @@ func startServer() {
 	fmt.Println()
 
 	ensureStoreDir()
+
+	// Windows 下以「后台托盘」常驻：HTTP 服务放 goroutine，主线程进消息循环。
+	// 其余平台（mac/linux）维持原样，前台阻塞跑服务。
+	if runtime.GOOS == "windows" && trayEnabled() {
+		ln, err := net.Listen("tcp", addr)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "启动失败：%v\n", err)
+			log.Fatal(err)
+		}
+		go func() {
+			if e := http.Serve(ln, mux); e != nil {
+				fmt.Fprintf(os.Stderr, "HTTP 服务退出：%v\n", e)
+			}
+		}()
+		serveWithTray(addr, mux) // 阻塞在托盘消息循环
+		return
+	}
+
 	if err := http.ListenAndServe(addr, mux); err != nil {
 		fmt.Fprintf(os.Stderr, "启动失败：%v\n", err)
 		if strings.Contains(err.Error(), "address already in use") ||
