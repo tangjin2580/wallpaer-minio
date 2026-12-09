@@ -2182,6 +2182,86 @@ loadPreview();
   }
   requestAnimationFrame(frame);
 
+  /* ---------- 松手对齐 ----------
+     每节 112vh，相邻两节的文案中心相距 974px，而视口只有 900px，
+     所以滚到两节之间停下时，屏幕中间必然是一整片空白 ——
+     上一节的 CTA 还挂在顶部，下一节的标题刚从底部露头，两页各剩一成多的透明度。
+     这跟「卡住」在观感上没区别，实测 sy=600 时两节只剩 12% / 27%。
+
+     这里在滚动停手后把位置补到整页：一屏始终是一整页。
+     只作用于叙事区 —— 越过最后一节中心就交给后面的文档，不再往回拉，
+     否则从「看腻了 UI」滚向 API 时会一直被拽回去。 */
+  (function settle() {
+    if (reduce) return;
+    const MIN_D = 64;     // 比这更近就算已经对齐
+    const IDLE = 170;     // 停手多久算「松手」，得等惯性滚完
+    const COOL = 380;     // 距最后一次滚轮/触摸的冷却，慢速滚轮中途别插进来
+    let timer = 0, busy = false, lastUser = 0;
+    let lastSy = window.scrollY, dir = 1;
+
+    function centers() {
+      return SEC_TOP.map((t, i) => Math.round(t + SEC_H[i] / 2 - H / 2));
+    }
+
+    function snap() {
+      /* 慢滚时两次 wheel 的间隔能到 300ms 以上，光看 scroll 停 170ms 会误判成
+         「松手了」，然后一路跟滚轮抢 —— 加一层按滚轮时间的冷却，
+         等真正不动了再补。 */
+      const since = performance.now() - lastUser;
+      if (since < COOL) { timer = setTimeout(snap, COOL - since + 30); return; }
+
+      if (busy || !SEC_TOP.length) return;
+      if (document.documentElement.classList.contains('tune-lock')) return;
+      const cs = centers();
+      const sy = window.scrollY;
+      if (sy > cs[cs.length - 1]) return;     // 已经滚过最后一节，别拉回来
+
+      /* 只有「两页都看不清」时才动手 —— 只要还有一节的主文案留在屏幕里就不打扰。
+         否则轻轻滚一点就被拽回页中心，比卡在中间更烦人。 */
+      let clear = false;
+      for (let k = 0; k < COPY_M.length; k++) {
+        const m = COPY_M[k];
+        if (!m.h) continue;
+        const d = (m.top + m.h / 2 - sy - H / 2) / H;
+        if (1.15 - Math.abs(d) * 1.7 >= .45) { clear = true; break; }
+      }
+      if (clear) return;
+
+      /* 顺着滚动方向补到下一整页，不做「最近点」——
+         在两页正中偏上时最近点是上一页，往回拽半屏，比不动还怪。 */
+      let best = -1;
+      for (let i = 0; i < cs.length; i++) {
+        if (dir > 0) { if (cs[i] > sy && (best < 0 || cs[i] < cs[best])) best = i; }
+        else if (cs[i] < sy && (best < 0 || cs[i] > cs[best])) best = i;
+      }
+      if (best < 0) return;
+      if (Math.abs(cs[best] - sy) < MIN_D) return;
+
+      busy = true;
+      window.scrollTo({ top: cs[best], behavior: 'smooth' });
+      /* smooth 没有完成回调，估个时长解锁；中途被用户接管的概率很低，真接管了
+         下面的 wheel/touchstart 也会立刻放开 */
+      setTimeout(() => { busy = false; }, 640);
+    }
+
+    /* 用户自己动手就撒手，别跟滚轮抢 */
+    function yield_() {
+      lastUser = performance.now();
+      busy = false;
+      clearTimeout(timer);
+    }
+    window.addEventListener('wheel', yield_, { passive: true });
+    window.addEventListener('touchstart', yield_, { passive: true });
+
+    window.addEventListener('scroll', () => {
+      const sy = window.scrollY;
+      if (sy !== lastSy) { dir = sy > lastSy ? 1 : -1; lastSy = sy; }
+      if (busy) return;
+      clearTimeout(timer);
+      timer = setTimeout(snap, IDLE);
+    }, { passive: true });
+  })();
+
   /* ---------- 启动 ---------- */
   (async function boot() {
     buildDots();
