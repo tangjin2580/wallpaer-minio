@@ -39,7 +39,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') {
 $minio = [
     'endpoint'   => 'http://192.168.31.5:9000',
     'bucket'     => 'picture',
-    'public_api' => 'http://tangjn.xyz:9999/image.php', // 图片代理地址
+    'public_api' => 'https://tangjn.cn/image.php', // 图片代理地址
 ];
 
 $cache_file = sys_get_temp_dir() . '/wallpaper_list_cache.json';
