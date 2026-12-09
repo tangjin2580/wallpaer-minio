@@ -614,6 +614,18 @@
   }
   .tune-reset:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 
+  /* 分组小标题：把「背景」和「滚动」两摊参数分开，别让人以为吸附阈值也是滤镜 */
+  .td-sec {
+    display: flex; align-items: center; gap: 10px;
+    margin: 24px 0 0;
+    font-size: 11px; letter-spacing: .16em;
+    color: color-mix(in srgb, var(--ink) 55%, transparent);
+  }
+  .td-sec::after {
+    content: ''; flex: 1; height: 1px;
+    background: color-mix(in srgb, var(--ink) 16%, transparent);
+  }
+
   .tune-row {
     display: flex; align-items: baseline; justify-content: space-between;
     margin: 22px 0 5px;
@@ -633,7 +645,7 @@
   .tune-rng::-webkit-slider-runnable-track {
     height: 3px; border-radius: 99px;
     background: linear-gradient(to right,
-      var(--ink) 0 var(--p, 50%), rgba(43,34,51,.15) var(--p, 50%) 100%);
+      var(--ink) 0 var(--p, 50%), color-mix(in srgb, var(--ink) 16%, transparent) var(--p, 50%) 100%);
   }
   .tune-rng::-webkit-slider-thumb {
     -webkit-appearance: none; appearance: none;
@@ -643,7 +655,7 @@
     transition: transform .18s;
   }
   .tune-rng:active::-webkit-slider-thumb { transform: scale(1.14); }
-  .tune-rng::-moz-range-track { height: 3px; border-radius: 99px; background: rgba(43,34,51,.15); }
+  .tune-rng::-moz-range-track { height: 3px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 16%, transparent); }
   .tune-rng::-moz-range-progress { height: 3px; border-radius: 99px; background: var(--ink); }
   .tune-rng::-moz-range-thumb {
     width: 14px; height: 14px; border-radius: 50%; background: var(--thumb);
@@ -673,6 +685,9 @@
       transform: translate(103%, 0);
     }
     .tune-drawer.is-open { transform: none; }
+    /* 这里 body 只剩一百多像素，说明文字先让位给控件 */
+    .td-ft .tune-tip { display: none; }
+    .td-ft { padding: 10px 22px 12px; }
   }
   /* 关掉动效时抽屉直接就位，别留半截滑动 */
   @media (prefers-reduced-motion: reduce) {
@@ -2199,6 +2214,15 @@ loadPreview();
     let timer = 0, busy = false, lastUser = 0;
     let lastSy = window.scrollY, dir = 1;
 
+    /* 阈值存在 CSS 变量里（设置抽屉在另一个 script 里写），每次判定现取，
+       拖完滑块不用刷新就生效。0 等于彻底关掉吸附。 */
+    function snapClear() {
+      const v = parseFloat(
+        getComputedStyle(document.documentElement).getPropertyValue('--snap-clear')
+      );
+      return isFinite(v) ? v : .45;
+    }
+
     function centers() {
       return SEC_TOP.map((t, i) => Math.round(t + SEC_H[i] / 2 - H / 2));
     }
@@ -2217,13 +2241,15 @@ loadPreview();
       if (sy > cs[cs.length - 1]) return;     // 已经滚过最后一节，别拉回来
 
       /* 只有「两页都看不清」时才动手 —— 只要还有一节的主文案留在屏幕里就不打扰。
-         否则轻轻滚一点就被拽回页中心，比卡在中间更烦人。 */
+         否则轻轻滚一点就被拽回页中心，比卡在中间更烦人。
+         门槛可在设置里调：调高更积极，0 就完全不干预。 */
+      const limit = snapClear();
       let clear = false;
       for (let k = 0; k < COPY_M.length; k++) {
         const m = COPY_M[k];
         if (!m.h) continue;
         const d = (m.top + m.h / 2 - sy - H / 2) / H;
-        if (1.15 - Math.abs(d) * 1.7 >= .45) { clear = true; break; }
+        if (1.15 - Math.abs(d) * 1.7 >= limit) { clear = true; break; }
       }
       if (clear) return;
 
@@ -2367,10 +2393,16 @@ loadPreview();
 
     <div class="tune-row"><label for="rSat">色彩浓度</label><output id="oSat" for="rSat">126%</output></div>
     <input class="tune-rng" id="rSat" type="range" min="60" max="200" step="2" value="126" aria-label="色彩浓度">
+
+    <div class="td-sec">滚动</div>
+    <div class="tune-row"><label for="rSnap">吸附阈值</label><output id="oSnap" for="rSnap">45%</output></div>
+    <input class="tune-rng" id="rSnap" type="range" min="0" max="100" step="5" value="45"
+           aria-label="吸附阈值" aria-describedby="snapTip">
   </div>
 
   <footer class="td-ft">
     <p class="tune-tip">遮罩低于 30% 时，标题容易糊在图上。</p>
+    <p class="tune-tip" id="snapTip">吸附阈值：停手时两页都看不全才补到整页。调高更积极，0% 就不管了。</p>
     <button class="tune-reset" id="tuneReset" type="button">恢复默认</button>
   </footer>
 </aside>
@@ -2381,9 +2413,9 @@ loadPreview();
   var sm = matchMedia('(max-width: 820px)').matches;
 
   // 手机屏小，同样的模糊半径会糊成一片雾，默认收一档
-  var DEF = { blur: sm ? 20 : 30, scrim: 64, paper: 16, sat: 126 };
+  var DEF = { blur: sm ? 20 : 30, scrim: 64, paper: 16, sat: 126, snap: 45 };
 
-  // 预设四组，与按钮顺序一致
+  // 预设四组，与按钮顺序一致（只管背景四项，滚动参数保持用户自己的选择）
   var PRESETS = [
     { blur: 14, scrim: 44, paper: 4, sat: 120 },
     { blur: 30, scrim: 64, paper: 16, sat: 126 },
@@ -2395,7 +2427,7 @@ loadPreview();
   try {
     var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (saved && typeof saved === 'object') {
-      ['blur', 'scrim', 'paper', 'sat'].forEach(function (k) {
+      ['blur', 'scrim', 'paper', 'sat', 'snap'].forEach(function (k) {
         if (typeof saved[k] === 'number' && isFinite(saved[k])) P[k] = saved[k];
       });
     }
@@ -2403,10 +2435,10 @@ loadPreview();
 
   var $ = function (id) { return document.getElementById(id); };
   var R = {
-    blur: $('rBlur'), scrim: $('rScrim'), paper: $('rPaper'), sat: $('rSat')
+    blur: $('rBlur'), scrim: $('rScrim'), paper: $('rPaper'), sat: $('rSat'), snap: $('rSnap')
   };
   var O = {
-    blur: $('oBlur'), scrim: $('oScrim'), paper: $('oPaper'), sat: $('oSat')
+    blur: $('oBlur'), scrim: $('oScrim'), paper: $('oPaper'), sat: $('oSat'), snap: $('oSnap')
   };
   var pbtns = [].slice.call(document.querySelectorAll('.td-p'));
 
@@ -2425,11 +2457,14 @@ loadPreview();
     root.style.setProperty('--scrim', (P.scrim / 100).toFixed(3));
     root.style.setProperty('--bg-paper', (P.paper / 200).toFixed(3));
     root.style.setProperty('--bg-sat', P.sat + '%');
+    /* 吸附脚本从 CSS 变量取，不跟这里共享闭包；改完立刻生效 */
+    root.style.setProperty('--snap-clear', (P.snap / 100).toFixed(2));
 
     O.blur.textContent = P.blur + 'px';
     O.scrim.textContent = P.scrim + '%';
     O.paper.textContent = P.paper + '%';
     O.sat.textContent = P.sat + '%';
+    O.snap.textContent = P.snap + '%';
 
     markPreset();
   }
@@ -2469,7 +2504,8 @@ loadPreview();
     b.addEventListener('click', function () {
       var p = PRESETS[+b.getAttribute('data-i')];
       if (!p) return;
-      P = { blur: p.blur, scrim: p.scrim, paper: p.paper, sat: p.sat };
+      // 逐个赋值而不是整体替换，滚动那项不归预设管
+      P.blur = p.blur; P.scrim = p.scrim; P.paper = p.paper; P.sat = p.sat;
       sync();
       save();
     });
