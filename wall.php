@@ -1910,8 +1910,10 @@ function syncURL() {
   b.addEventListener('click', function () {
     window.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'auto' });
   });
-  // 模式切换会改 body.overflow，用轮询兜底捕捉（翻页/卡片切换时也能及时显隐）
-  setInterval(on, 300);
+  // 模式切换会改 body.overflow：用 MutationObserver 监听 style 变化，事件驱动零轮询
+  if (window.MutationObserver) {
+    new MutationObserver(on).observe(document.body, { attributes: true, attributeFilter: ['style'] });
+  }
   on();
 })();
 </script>
