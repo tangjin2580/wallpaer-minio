@@ -1,0 +1,1881 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API 参考 · 随机壁纸服务</title>
+<meta name="description" content="随机壁纸服务 API 文档：直出图片、JSON 接口、相册与参数总览。">
+<link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+<style>
+
+@import url('https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Poppins:wght@400;500;600;700&display=swap');
+
+* {
+	margin: 0;
+	padding: 0;
+	box-sizing: border-box;
+}
+
+a {
+	text-decoration: none;
+}
+
+li {
+	list-style: none;
+}
+
+:root {
+	--poppins: 'Poppins', sans-serif;
+	--lato: 'Lato', sans-serif;
+
+	--light: #F9F9F9;
+	--blue: #3C91E6;
+	--light-blue: #CFE8FF;
+	--grey: #eee;
+	--dark-grey: #AAAAAA;
+	--dark: #342E37;
+	--red: #DB504A;
+	--yellow: #FFCE26;
+	--light-yellow: #FFF2C6;
+	--orange: #FD7238;
+	--light-orange: #FFE0D3;
+}
+
+html {
+	overflow-x: hidden;
+}
+
+body.dark {
+	--light: #0C0C1E;
+	--grey: #060714;
+	--dark: #FBFBFB;
+}
+
+body {
+	background: var(--grey);
+	overflow-x: hidden;
+}
+
+
+
+
+
+/* SIDEBAR */
+#sidebar {
+	position: fixed;
+	top: 0;
+	left: 0;
+	width: 220px;
+	height: 100%;
+	background: var(--light);
+	z-index: 2000;
+	font-family: var(--lato);
+	transition: .3s ease;
+	overflow-x: hidden;
+	scrollbar-width: none;
+}
+#sidebar::--webkit-scrollbar {
+	display: none;
+}
+#sidebar.hide {
+	width: 60px;
+}
+#sidebar .brand {
+	font-size: 24px;
+	font-weight: 700;
+	height: 56px;
+	display: flex;
+	align-items: center;
+	color: var(--blue);
+	position: sticky;
+	top: 0;
+	left: 0;
+	background: var(--light);
+	z-index: 500;
+	padding-bottom: 20px;
+	box-sizing: content-box;
+}
+#sidebar .brand .bx {
+	min-width: 60px;
+	display: flex;
+	justify-content: center;
+}
+#sidebar .side-menu {
+	width: 100%;
+	margin-top: 48px;
+}
+#sidebar .side-menu li {
+	height: 48px;
+	background: transparent;
+	margin-left: 6px;
+	border-radius: 48px 0 0 48px;
+	padding: 4px;
+}
+#sidebar .side-menu li.active {
+	background: var(--grey);
+	position: relative;
+}
+#sidebar .side-menu li.active::before {
+	content: '';
+	position: absolute;
+	width: 40px;
+	height: 40px;
+	border-radius: 50%;
+	top: -40px;
+	right: 0;
+	box-shadow: 20px 20px 0 var(--grey);
+	z-index: -1;
+}
+#sidebar .side-menu li.active::after {
+	content: '';
+	position: absolute;
+	width: 40px;
+	height: 40px;
+	border-radius: 50%;
+	bottom: -40px;
+	right: 0;
+	box-shadow: 20px -20px 0 var(--grey);
+	z-index: -1;
+}
+#sidebar .side-menu li a {
+	width: 100%;
+	height: 100%;
+	background: var(--light);
+	display: flex;
+	align-items: center;
+	border-radius: 48px;
+	font-size: 16px;
+	color: var(--dark);
+	white-space: nowrap;
+	overflow-x: hidden;
+}
+#sidebar .side-menu.top li.active a {
+	color: var(--blue);
+}
+#sidebar.hide .side-menu li a {
+	width: calc(48px - (4px * 2));
+	transition: width .3s ease;
+}
+#sidebar .side-menu li a.logout {
+	color: var(--red);
+}
+#sidebar .side-menu.top li a:hover {
+	color: var(--blue);
+}
+#sidebar .side-menu li a .bx {
+	min-width: calc(60px  - ((4px + 6px) * 2));
+	display: flex;
+	justify-content: center;
+}
+
+#sidebar .side-menu.bottom li:nth-last-of-type(-n+2) { /* Son iki <li>'yi seç */
+  position: absolute; /* Ebeveynine göre konumlandır */
+  bottom: 0; /* En alt */
+  left: 0;
+  right: 0;
+  text-align: center;
+}
+
+/* Birbirinin üzerine binmesini engellemek için */
+#sidebar .side-menu.bottom li:nth-last-of-type(2) {
+  bottom: 40px; /* İkinci son öğeyi yukarı kaydır */
+}
+/* SIDEBAR */
+
+
+
+
+
+/* CONTENT */
+#content {
+	position: relative;
+	width: calc(100% - 220px);
+	left: 220px;
+	transition: .3s ease;
+}
+#sidebar.hide ~ #content {
+	width: calc(100% - 60px);
+	left: 60px;
+}
+
+
+
+
+/* NAVBAR */
+#content nav {
+	height: 56px;
+	background: var(--light);
+	padding: 0 24px;
+	display: flex;
+	align-items: center;
+	grid-gap: 24px;
+	font-family: var(--lato);
+	position: sticky;
+	top: 0;
+	left: 0;
+	z-index: 1000;
+}
+#content nav::before {
+	content: '';
+	position: absolute;
+	width: 40px;
+	height: 40px;
+	bottom: -40px;
+	left: 0;
+	border-radius: 50%;
+	box-shadow: -20px -20px 0 var(--light);
+}
+#content nav a {
+	color: var(--dark);
+}
+#content nav .bx.bx-menu {
+	cursor: pointer;
+	color: var(--dark);
+}
+#content nav .nav-link {
+	font-size: 16px;
+	transition: .3s ease;
+}
+#content nav .nav-link:hover {
+	color: var(--blue);
+}
+#content nav form {
+	max-width: 400px;
+	width: 100%;
+	margin-right: auto;
+}
+#content nav form .form-input {
+	display: flex;
+	align-items: center;
+	height: 36px;
+}
+#content nav form .form-input input {
+	flex-grow: 1;
+	padding: 0 16px;
+	height: 100%;
+	border: none;
+	background: var(--grey);
+	border-radius: 36px 0 0 36px;
+	outline: none;
+	width: 100%;
+	color: var(--dark);
+}
+#content nav form .form-input button {
+	width: 36px;
+	height: 100%;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	background: var(--blue);
+	color: var(--light);
+	font-size: 18px;
+	border: none;
+	outline: none;
+	border-radius: 0 36px 36px 0;
+	cursor: pointer;
+}
+#content nav .notification {
+	font-size: 20px;
+	position: relative;
+}
+#content nav .notification .num {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 2px solid var(--light);
+    background: var(--red);
+    color: var(--light);
+    font-weight: 700;
+    font-size: 12px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+/* Notification Dropdown */
+#content nav .notification-menu {
+    display: none;
+    position: absolute;
+    top: 56px;
+    right: 0;
+    background: var(--light);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+    border-radius: 15px;
+    width: 250px;
+    max-height: 300px;
+    overflow-y: auto;
+    z-index: 9999;
+    font-family: var(--lato);
+}
+
+#content nav .notification-menu ul {
+    list-style: none;
+    padding: 10px;
+    margin: 0;
+}
+
+#content nav .notification-menu li {
+    padding: 10px;
+    border-bottom: 1px solid var(--grey);
+	color: var(--dark);
+}
+
+#content nav .notification-menu li:hover {
+    background-color: var(--light-blue);
+	color: var(--dark);
+}
+#content nav .notification-menu li:hover a{
+    background-color: var(--dark-grey);
+	color: var(--light);
+}
+body.dark #content nav .notification-menu li:hover {
+    background-color: var(--light-blue);
+	color: var(--light);
+}
+body.dark #content nav .notification-menu li a{
+    background-color: var(--dark-grey);
+	color: var(--light);
+}
+#content nav .profile img {
+	width: 36px;
+	height: 36px;
+	object-fit: cover;
+	border-radius: 50%;
+}
+#content nav .profile-menu {
+    display: none;
+    position: absolute;
+    top: 56px;
+    right: 0;
+    background: var(--light);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+    border-radius: 15px;
+    width: 200px;
+    z-index: 9999;
+    font-family: var(--lato);
+}
+
+#content nav .profile-menu ul {
+    list-style: none;
+    padding: 10px;
+    margin: 0;
+}
+
+#content nav .profile-menu li {
+    padding: 10px;
+    border-bottom: 1px solid var(--grey);
+}
+
+#content nav .profile-menu li:hover {
+    background-color: var(--light-blue);
+	color: var(--dark);
+}
+#content nav .profile-menu li a {
+    color: var(--dark);
+    font-size: 16px;
+}
+body.dark #content nav .profile-menu li:hover a {
+    color: var(--light);
+}
+body.dark #content nav .profile-menu li a {
+    color: var(--dark);
+}
+#content nav .profile-menu li:hover a {
+    color: var(--dark);
+}
+/* Active State for Menus */
+#content nav .notification-menu.show,
+#content nav .profile-menu.show {
+    display: block;
+}
+
+#content nav .switch-mode {
+	display: block;
+	min-width: 50px;
+	height: 25px;
+	border-radius: 25px;
+	background: var(--grey);
+	cursor: pointer;
+	position: relative;
+}
+#content nav .switch-mode::before {
+	content: '';
+	position: absolute;
+	top: 2px;
+	left: 2px;
+	bottom: 2px;
+	width: calc(25px - 4px);
+	background: var(--blue);
+	border-radius: 50%;
+	transition: all .3s ease;
+}
+#content nav #switch-mode:checked + .switch-mode::before {
+	left: calc(100% - (25px - 4px) - 2px);
+}
+
+
+#content nav .swith-lm {
+	background-color:  var(--grey);
+	border-radius: 50px;
+	cursor: pointer;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 3px;
+	position: relative;
+	height: 21px;
+	width: 45px;
+	transform: scale(1.5);
+}
+
+#content nav .swith-lm .ball {
+	background-color: var(--blue);
+	border-radius: 50%;
+	position: absolute;
+	top: 2px;
+	left: 2px;
+	height: 20px;
+	width: 20px;
+	transform: translateX(0px);
+	transition: transform 0.2s linear;
+}
+
+#content nav .checkbox:checked + .swith-lm .ball {
+	transform: translateX(22px);
+}
+.bxs-moon {
+	color: var(--yellow);
+}
+
+.bx-sun {
+	color: var(--orange);
+	animation: shakeOn .7s;
+}
+
+
+
+/* NAVBAR */
+
+
+
+
+
+/* MAIN */
+#content main {
+	width: 100%;
+	padding: 36px 24px;
+	font-family: var(--poppins);
+	max-height: calc(100vh - 56px);
+	overflow-y: auto;
+}
+#content main .head-title {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	grid-gap: 16px;
+	flex-wrap: wrap;
+}
+#content main .head-title .left h1 {
+	font-size: 36px;
+	font-weight: 600;
+	margin-bottom: 10px;
+	color: var(--dark);
+}
+#content main .head-title .left .breadcrumb {
+	display: flex;
+	align-items: center;
+	grid-gap: 16px;
+}
+#content main .head-title .left .breadcrumb li {
+	color: var(--dark);
+}
+#content main .head-title .left .breadcrumb li a {
+	color: var(--dark-grey);
+	pointer-events: none;
+}
+#content main .head-title .left .breadcrumb li a.active {
+	color: var(--blue);
+	pointer-events: unset;
+}
+#content main .head-title .btn-download {
+	height: 36px;
+	padding: 0 16px;
+	border-radius: 36px;
+	background: var(--blue);
+	color: var(--light);
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	grid-gap: 10px;
+	font-weight: 500;
+}
+
+
+
+
+#content main .box-info {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+	grid-gap: 24px;
+	margin-top: 36px;
+}
+#content main .box-info li {
+	padding: 24px;
+	background: var(--light);
+	border-radius: 20px;
+	display: flex;
+	align-items: center;
+	grid-gap: 24px;
+}
+#content main .box-info li .bx {
+	width: 80px;
+	height: 80px;
+	border-radius: 10px;
+	font-size: 36px;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+}
+#content main .box-info li:nth-child(1) .bx {
+	background: var(--light-blue);
+	color: var(--blue);
+}
+#content main .box-info li:nth-child(2) .bx {
+	background: var(--light-yellow);
+	color: var(--yellow);
+}
+#content main .box-info li:nth-child(3) .bx {
+	background: var(--light-orange);
+	color: var(--orange);
+}
+#content main .box-info li .text h3 {
+	font-size: 24px;
+	font-weight: 600;
+	color: var(--dark);
+}
+#content main .box-info li .text p {
+	color: var(--dark);	
+}
+
+
+
+
+
+#content main .table-data {
+	display: flex;
+	flex-wrap: wrap;
+	grid-gap: 24px;
+	margin-top: 24px;
+	width: 100%;
+	color: var(--dark);
+}
+#content main .table-data > div {
+	border-radius: 20px;
+	background: var(--light);
+	padding: 24px;
+	overflow-x: auto;
+}
+#content main .table-data .head {
+	display: flex;
+	align-items: center;
+	grid-gap: 16px;
+	margin-bottom: 24px;
+}
+#content main .table-data .head h3 {
+	margin-right: auto;
+	font-size: 24px;
+	font-weight: 600;
+}
+#content main .table-data .head .bx {
+	cursor: pointer;
+}
+
+#content main .table-data .order {
+	flex-grow: 1;
+	flex-basis: 500px;
+}
+#content main .table-data .order table {
+	width: 100%;
+	border-collapse: collapse;
+}
+#content main .table-data .order table th {
+	padding-bottom: 12px;
+	font-size: 13px;
+	text-align: left;
+	border-bottom: 1px solid var(--grey);
+}
+#content main .table-data .order table td {
+	padding: 16px 0;
+}
+#content main .table-data .order table tr td:first-child {
+	display: flex;
+	align-items: center;
+	grid-gap: 12px;
+	padding-left: 6px;
+}
+#content main .table-data .order table td img {
+	width: 36px;
+	height: 36px;
+	border-radius: 50%;
+	object-fit: cover;
+}
+#content main .table-data .order table tbody tr:hover {
+	background: var(--grey);
+}
+#content main .table-data .order table tr td .status {
+	font-size: 10px;
+	padding: 6px 16px;
+	color: var(--light);
+	border-radius: 20px;
+	font-weight: 700;
+}
+#content main .table-data .order table tr td .status.completed {
+	background: var(--blue);
+}
+#content main .table-data .order table tr td .status.process {
+	background: var(--yellow);
+}
+#content main .table-data .order table tr td .status.pending {
+	background: var(--orange);
+}
+
+
+#content main .table-data .todo {
+	flex-grow: 1;
+	flex-basis: 300px;
+}
+#content main .table-data .todo .todo-list {
+	width: 100%;
+}
+#content main .table-data .todo .todo-list li {
+	width: 100%;
+	margin-bottom: 16px;
+	background: var(--grey);
+	border-radius: 10px;
+	padding: 14px 20px;
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+}
+#content main .table-data .todo .todo-list li .bx {
+	cursor: pointer;
+}
+#content main .table-data .todo .todo-list li.completed {
+	border-left: 10px solid var(--blue);
+}
+#content main .table-data .todo .todo-list li.not-completed {
+	border-left: 10px solid var(--orange);
+}
+#content main .table-data .todo .todo-list li:last-child {
+	margin-bottom: 0;
+}
+/* MAIN */
+/* CONTENT */
+#content main .menu, #content nav .menu {
+
+    display: none;
+      list-style-type: none;
+      padding-left: 20px;
+      margin-top: 5px;
+      position: absolute;
+      background-color: #f9f9f9;
+      border: 1px solid #ddd;
+      border-radius: 5px;
+      width: 200px;
+ }
+
+ #content main .menu a , #content nav .menu a {
+    color: white;
+    text-decoration: none;
+    display: block;
+    padding: 8px 16px;
+}
+
+#content main .menu a:hover , #content nav .menu a:hover {
+    background-color: #444;
+}
+        
+#content main .menu-link , #content nav .menu-link {
+    margin: 5px;
+    padding: 10px 20px;
+    font-size: 16px;
+    cursor: pointer;
+    text-decoration: none;
+    color: #007bff;
+}
+
+#content main .menu-link:hover, #content nav .menu-link:hover {
+    text-decoration: underline;
+}
+
+
+
+
+
+/* Media Query for Smaller Screens */
+@media screen and (max-width: 768px) {
+    /* Reduce width of notification and profile menu */
+    #content nav .notification-menu,
+    #content nav .profile-menu {
+        width: 180px;
+    }
+	#sidebar {
+		width: 200px;
+	}
+
+	#content {
+		width: calc(100% - 60px);
+		left: 200px;
+	}
+
+	#content nav .nav-link {
+		display: none;
+	}
+}
+
+
+
+
+@media screen and (max-width: 576px) {
+    #content nav .notification-menu,
+    #content nav .profile-menu {
+        width: 150px;
+    }
+	#content nav form .form-input input {
+		display: none;
+	}
+
+	#content nav form .form-input button {
+		width: auto;
+		height: auto;
+		background: transparent;
+		border-radius: none;
+		color: var(--dark);
+	}
+
+	#content nav form.show .form-input input {
+		display: block;
+		width: 100%;
+	}
+	#content nav form.show .form-input button {
+		width: 36px;
+		height: 100%;
+		border-radius: 0 36px 36px 0;
+		color: var(--light);
+		background: var(--red);
+	}
+
+	#content nav form.show ~ .notification,
+	#content nav form.show ~ .profile {
+		display: none;
+	}
+
+	#content main .box-info {
+		grid-template-columns: 1fr;
+	}
+
+	#content main .table-data .head {
+		min-width: 420px;
+	}
+	#content main .table-data .order table {
+		min-width: 420px;
+	}
+	#content main .table-data .todo .todo-list {
+		min-width: 420px;
+	}
+}
+
+  /* ================= API 示例（纸面升起） ================= */
+  section.api-doc {
+    position: relative; z-index: 6; background: var(--paper-2);
+    transition: background-color .4s ease;
+    border-radius: 30px 30px 0 0; box-shadow: 0 -30px 80px rgba(43,34,51,.10);
+    padding: 0 clamp(16px, 4vw, 40px) 40px; min-height: 100vh;
+  }
+  .api-inner { max-width: 980px; margin: 0 auto; }
+  .api-head { padding: 68px 0 16px; }
+  .kicker { font-family: var(--serif); font-size: 12px; letter-spacing: .38em; text-transform: uppercase; color: var(--muted, #7d766a); }
+  .api-head h2 { font-size: clamp(30px, 4.4vw, 48px); line-height: 1.12; margin: 12px 0 14px; }
+  .api-head p { color: var(--muted); font-size: 14.5px; max-width: 46em; }
+  .api-nav {
+    position: sticky; top: 0; z-index: 20; display: flex; gap: 6px; overflow-x: auto;
+    padding: 12px 0 14px; margin-bottom: 12px; scrollbar-width: none;
+    background: linear-gradient(180deg, var(--nav-fade-1) 62%, var(--nav-fade-2));
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  }
+  .api-nav::-webkit-scrollbar { display: none; }
+  .api-nav a { flex: none; font-size: 12.5px; padding: 7px 13px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink); white-space: nowrap; }
+  .api-nav a:hover { background: var(--ink); color: var(--paper); border-color: var(--ink); text-decoration: none; }
+
+  /* ---- 卡片 ---- */
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 30px; margin-bottom: 18px;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 1px 0 var(--edge-hi) inset, 0 22px 50px -42px rgba(35,32,27,.55);
+    user-select: text; -webkit-user-select: text;
+  }
+  .card h2 {
+    font-family: var(--serif); font-weight: 400; font-size: 23px; letter-spacing: .005em;
+    margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+  .card h2 .h2-link { margin-left: auto; font-size: 12.5px; font-weight: 500; color: var(--accent); white-space: nowrap; font-family: -apple-system, "PingFang SC", sans-serif; }
+  .card h3 { font-size: 14.5px; font-weight: 650; margin: 20px 0 8px; color: var(--ink); }
+  p.note { color: var(--muted); font-size: 13.5px; }
+
+  .endpoint {
+    display: flex; align-items: center; gap: 10px; background: var(--code-bg);
+    border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin-bottom: 9px;
+    font-family: "SF Mono", Monaco, monospace; font-size: 12.5px; overflow-x: auto;
+  }
+  .method { color: var(--method-get); font-weight: 700; min-width: 34px; letter-spacing: .04em; }
+  .path { color: var(--ink); }
+  .param { color: var(--param); }
+  .eq { color: var(--faint); }
+  .val { color: var(--value); }
+
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13.5px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--th-bg); font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; }
+  td:first-child { font-family: "SF Mono", Monaco, monospace; color: var(--param); }
+  td:nth-child(2) { color: var(--muted-2); }
+  tr:last-child td { border-bottom: none; }
+
+  code { background: var(--code-bg); padding: 2px 6px; border-radius: 5px; font-family: "SF Mono", Monaco, monospace; font-size: 12px; border: 1px solid var(--line); color: var(--ink); }
+  pre {
+    background: var(--pre-bg); color: var(--pre-fg); padding: 16px 18px; border-radius: 12px; overflow-x: auto;
+    font-size: 12.5px; line-height: 1.75; margin: 10px 0; font-family: "SF Mono", Monaco, monospace;
+  }
+  pre code { background: none; border: none; padding: 0; color: inherit; font-size: inherit; }
+  .tip { background: var(--tip-bg); border-left: 3px solid #d98a4a; padding: 11px 14px; border-radius: 8px; font-size: 13px; color: var(--muted-2); margin: 12px 0; }
+
+  /* ---- 实时预览 ---- */
+  .preview-wrap { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; }
+  @media (max-width: 720px) { .preview-wrap { grid-template-columns: 1fr; } }
+  .preview-box { position: relative; background: #211e1a; border-radius: 14px; overflow: hidden; min-height: 300px; display: flex; align-items: center; justify-content: center; }
+  .preview-box img { width: 100%; height: 100%; max-height: 460px; object-fit: contain; display: block; cursor: pointer; }
+  .preview-meta { position: absolute; left: 10px; bottom: 10px; background: rgba(18,16,13,.62); color: #fff; padding: 6px 10px; border-radius: 7px; font-size: 12px; backdrop-filter: blur(4px); }
+  .dl-fab {
+    position: absolute; top: 10px; right: 10px; display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(18,16,13,.62); color: #fff; border: none; border-radius: 999px; padding: 8px 13px;
+    cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 600; backdrop-filter: blur(4px); transition: .15s;
+  }
+  .dl-fab:hover { background: var(--ink); }
+  .dl-fab:disabled { opacity: .45; cursor: default; }
+  .spinner { width: 32px; height: 32px; border: 2px solid rgba(255,255,255,.25); border-top-color: #fff; border-radius: 50%; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .controls { display: flex; flex-direction: column; gap: 12px; }
+  .ctrl-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+  select, .btn { font: inherit; border-radius: 999px; border: 1px solid var(--line-2); padding: 8px 14px; background: var(--glass-1); color: var(--ink); cursor: pointer; }
+  select { min-width: 200px; }
+  .btn { background: var(--ink); color: var(--paper); border-color: var(--ink); font-weight: 650; }
+  .btn:hover { filter: brightness(1.14); }
+  .btn.ghost { background: var(--glass-1); color: var(--ink); border-color: var(--line-2); }
+  .btn.ghost:hover { background: var(--glass-hi); }
+  .seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 999px; overflow: hidden; background: var(--glass-2); }
+  .seg button { border: none; background: transparent; color: var(--muted); padding: 7px 13px; cursor: pointer; font: inherit; font-size: 13px; }
+  .seg button.active { background: var(--ink); color: var(--paper); }
+
+  /* ---- 相册 ---- */
+  .album-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .album-count { color: var(--muted); font-size: 12.5px; }
+  .album-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .album-card { border: 1px solid var(--line); border-radius: 12px; padding: 14px; cursor: pointer; transition: .18s; background: var(--glass-3); }
+  .album-card:hover { border-color: var(--ink); transform: translateY(-2px); background: var(--glass-hi); }
+  .album-card.active { border-color: var(--ink); background: var(--glass-hi); }
+  .album-name { font-weight: 650; font-size: 13.5px; margin-bottom: 4px; word-break: break-all; }
+  .album-sub { color: var(--muted); font-size: 12px; }
+  .album-card .tag { display: inline-block; margin-top: 6px; font-size: 11px; color: var(--accent-2); }
+  .state { color: var(--muted); font-size: 13px; padding: 8px 0; }
+
+  /* ---- 本机代理 ---- */
+  .agent-pill { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; line-height: 1; padding: 6px 11px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); background: var(--code-bg); }
+  .agent-pill::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: none; }
+  .agent-pill[data-state="online"] { color: var(--ok); border-color: var(--ok-line); background: var(--ok-bg); }
+  .agent-pill[data-state="online"]::before { background: var(--method-get); }
+  .agent-pill[data-state="offline"] { color: var(--err); border-color: var(--err-line); background: var(--err-bg); }
+  .agent-pill[data-state="offline"]::before { background: var(--err); }
+  .agent-url { font-family: "SF Mono", Monaco, monospace; font-size: 12.5px; padding: 8px 12px; min-width: 220px; max-width: 320px; border: 1px solid var(--line-2); border-radius: 999px; background: var(--glass-1); color: var(--ink); }
+  .setlog { font-size: 12.5px; margin-top: 8px; min-height: 18px; color: var(--muted); word-break: break-word; }
+  .setlog.ok { color: var(--ok); }
+  .setlog.err { color: var(--err); }
+  .ctrl-row .btn[disabled] { opacity: .45; cursor: not-allowed; }
+
+  .agent-guide { display: none; margin-top: 10px; padding: 16px 18px; border-radius: 14px; border: 1px solid rgba(200,80,50,.24); background: rgba(200,80,50,.06); }
+  .agent-guide.show { display: block; }
+  .agent-guide h4 { margin: 0 0 8px; font-size: 14px; font-weight: 650; color: var(--ink); }
+  .agent-guide p { margin: 0 0 10px; font-size: 13px; color: var(--muted); line-height: 1.7; }
+  .agent-guide .steps { margin: 0 0 10px; padding-left: 18px; font-size: 13px; color: var(--ink); line-height: 1.85; }
+  .cmdbox { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0 10px; }
+  .cmdbox code { flex: 1 1 260px; font-family: "SF Mono", Monaco, monospace; font-size: 12.5px; padding: 9px 11px; border-radius: 9px; background: var(--code-bg); border: 1px solid var(--line); color: var(--ink); word-break: break-all; }
+  .cmdbox .btn { padding: 7px 12px; font-size: 12.5px; }
+  .guide-fallback { font-size: 12.5px; color: var(--muted); border-top: 1px dashed var(--line-2); padding-top: 10px; margin-top: 4px; }
+
+  .dl-hero { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 10px 0 12px; }
+  .dl-hero .btn { padding: 11px 20px; font-size: 14px; text-decoration: none; }
+  .dl-hero .btn:hover { text-decoration: none; }
+  .dl-hero .note { font-size: 12.5px; }
+
+  details.gate { margin: 10px 0; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--glass-4); }
+  details.gate summary { cursor: pointer; font-size: 12.5px; color: var(--muted); }
+  details.gate[open] summary { margin-bottom: 8px; font-weight: 650; }
+  details.gate .note { margin: 6px 0; line-height: 1.75; }
+
+  footer { text-align: center; margin-top: 34px; color: var(--muted); font-size: 12.5px; letter-spacing: .04em; }
+  footer p { border-top: 1px solid var(--line); padding-top: 22px; }
+
+
+
+
+/* ===== 把原 API 配色桥接到 AdminHub 的语义变量；深色只换这一层 ===== */
+:root {
+  --serif: var(--poppins);
+  --paper: #fff;
+  --card: #fff;
+  --ink: var(--dark);
+  --muted: #6f6f78;
+  --muted-2: #8b8b94;
+  --faint: #b6b6bd;
+  --line: #e6e6ea;
+  --line-2: #d8d8df;
+  --edge-hi: rgba(255,255,255,.9);
+  --accent: var(--blue);
+  --accent-2: #7b61ff;
+  --code-bg: #f4f6fa;
+  --th-bg: #f7f8fa;
+  --method-get: #2b8a5a;
+  --param: #b45309;
+  --value: #2b7ec1;
+  --pre-bg: #342e37;
+  --pre-fg: #f5f5f7;
+  --tip-bg: #fff8ec;
+  --ok: #2b8a5a; --ok-line: #bfe6d0; --ok-bg: #edf8f1;
+  --err: var(--red); --err-line: #f2c5c3; --err-bg: #fdf0ef;
+  --glass-1: #fff; --glass-2: #fafafa; --glass-3: #f7f7f8; --glass-4: #fbfbfc; --glass-hi: #f2f7ff;
+  --nav-fade-1: rgba(249,249,249,.95); --nav-fade-2: rgba(249,249,249,0);
+}
+body.dark {
+  --card: #1b1b2b;
+  --muted: #a9a9b6; --muted-2: #9292a0; --faint: #6f6f80;
+  --line: #333344; --line-2: #414155;
+  --accent: #7cb0ff; --accent-2: #a78bfa;
+  --code-bg: #262638; --th-bg: #242434;
+  --method-get: #6dd4a0; --param: #f2b866; --value: #8fc5ff;
+  --pre-bg: #12121e; --pre-fg: #e9e9f2;
+  --tip-bg: #2b2419;
+  --ok: #6dd4a0; --ok-line: #335b48; --ok-bg: #1d3029;
+  --err: #ff8782; --err-line: #5e3333; --err-bg: #331f20;
+  --glass-1: #222232; --glass-2: #252537; --glass-3: #28283a; --glass-4: #202030; --glass-hi: #2c2c44;
+  --nav-fade-1: rgba(12,12,30,.95); --nav-fade-2: rgba(12,12,30,0);
+}
+
+/* ===== 本页布局与微调 ===== */
+html { scroll-behavior: smooth; }
+#content main { padding: 24px 36px 36px; }
+#content main .api-body { max-width: 1060px; margin: 0 auto; }
+.api-body .card {
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+  padding: 22px 24px; margin-bottom: 16px; scroll-margin-top: 74px;
+  box-shadow: 0 2px 12px rgba(30,30,50,.04);
+}
+.api-body .card h2 { font-family: var(--poppins); font-size: 19px; font-weight: 600; margin-bottom: 14px; padding-bottom: 12px; }
+.api-body .card h2 .h2-link { font-family: var(--poppins); font-size: 12px; }
+.api-body .card h3 { font-family: var(--poppins); font-size: 14px; }
+.api-body p.note, .api-body .note { font-family: var(--lato); }
+.api-nav {
+  position: sticky; top: 56px; margin: 0 0 16px; padding: 10px 0 12px;
+  background: linear-gradient(180deg, var(--nav-fade-1) 62%, var(--nav-fade-2));
+}
+.api-nav a.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+#content main .box-info { max-width: 1060px; margin: 0 auto 20px; }
+#content main .head-title { max-width: 1060px; margin: 0 auto 20px; }
+#content main .head-title .left h1 { font-size: 30px; }
+#content nav .api-badge { display: inline-flex; align-items: center; gap: 6px; font: 600 12px var(--poppins); color: var(--blue); background: var(--light-blue); padding: 6px 12px; border-radius: 999px; }
+body.dark #content nav .api-badge { color: #8fc5ff; }
+#content nav .avatar { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--blue); color: #fff; font: 700 12px var(--poppins); }
+#content main footer { text-align: center; margin-top: 24px; color: var(--muted); font: 12px var(--lato); }
+.card.filter-hide { display: none !important; }
+/* 窄屏：表格整块横向滚动，别把列挤成竖排 */
+.xscroll { overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
+.xscroll table { min-width: 560px; }
+.api-body .tip code, .api-body .cmdbox code { word-break: break-all; }
+#content nav .api-badge { white-space: nowrap; flex: none; }
+@media (max-width: 900px) {
+  #content main { padding: 20px 18px 30px; }
+  #content main .head-title .btn-download { display: none; }
+}
+@media (max-width: 576px) {
+  #content main .box-info { grid-template-columns: 1fr; }
+  .api-body .card { padding: 18px 16px; }
+  #content nav .api-badge { display: none; }
+}
+
+</style>
+</head>
+<body>
+<!-- SIDEBAR -->
+<section id="sidebar">
+	<a href="/" class="brand"><i class='bx bxs-image bx-lg'></i><span class="text">壁纸 API</span></a>
+	<ul class="side-menu top">
+			<li class="active"><a href="#top" data-target="top"><i class="bx bxs-dashboard"></i><span class="text">概览</span></a></li>
+			<li><a href="#try" data-target="try"><i class="bx bxs-image-add"></i><span class="text">实时预览</span></a></li>
+			<li><a href="#albums" data-target="albums"><i class="bx bxs-images"></i><span class="text">相册列表</span></a></li>
+			<li><a href="#quick" data-target="quick"><i class="bx bx-rocket"></i><span class="text">快速开始</span></a></li>
+			<li><a href="#wallpaper" data-target="wallpaper"><i class="bx bxs-file-image"></i><span class="text">直出端点</span></a></li>
+			<li><a href="#agent" data-target="agent"><i class="bx bx-desktop"></i><span class="text">桌面壁纸</span></a></li>
+			<li><a href="#mode" data-target="mode"><i class="bx bxs-layer"></i><span class="text">图源模式</span></a></li>
+			<li><a href="#orientation" data-target="orientation"><i class="bx bx-mobile"></i><span class="text">横竖屏</span></a></li>
+			<li><a href="#params" data-target="params"><i class="bx bxs-cog"></i><span class="text">全部参数</span></a></li>
+			<li><a href="#errors" data-target="errors"><i class="bx bxs-error-circle"></i><span class="text">错误响应</span></a></li>
+	</ul>
+	<ul class="side-menu bottom">
+		<li><a href="/"><i class='bx bx-home bx-sm'></i><span class="text">返回首页</span></a></li>
+	</ul>
+</section>
+<!-- CONTENT -->
+<section id="content">
+		<nav>
+			<i class='bx bx-menu bx-sm' id="menuBar" title="收起 / 展开侧栏"></i>
+			<a href="/" class="nav-link">← 返回首页</a>
+			<form id="searchForm" autocomplete="off">
+				<div class="form-input">
+					<input type="search" id="searchInput" placeholder="筛选端点 / 参数…">
+					<button type="submit" class="search-btn" title="筛选"><i class='bx bx-search'></i></button>
+				</div>
+			</form>
+			<span class="api-badge" id="apiBadge">● 服务在线</span>
+			<input type="checkbox" class="checkbox" id="switch-mode" hidden>
+			<label class="swith-lm" for="switch-mode" title="切换深浅色">
+				<i class="bx bxs-moon"></i><i class="bx bx-sun"></i><div class="ball"></div>
+			</label>
+			<a href="/" class="profile" title="回到首页"><span class="avatar">API</span></a>
+		</nav>
+	<main id="top">
+		<div class="head-title">
+			<div class="left">
+				<h1>API Reference</h1>
+				<ul class="breadcrumb"><li><a href="/">首页</a></li><li><i class='bx bx-chevron-right'></i></li><li><a class="active" href="#">API 参考</a></li></ul>
+			</div>
+			<a href="/wall.php" class="btn-download"><i class='bx bxs-photo-album'></i><span class="text">浏览壁纸墙</span></a>
+		</div>
+		<ul class="box-info">
+			<li><i class='bx bxs-link'></i><span class="text"><h3 id="statEndpoints">12</h3><p>可用端点 / 章节</p></span></li>
+			<li><i class='bx bxs-layer'></i><span class="text"><h3>3</h3><p>图源模式</p></span></li>
+			<li><i class='bx bx-refresh'></i><span class="text"><h3>10 min</h3><p>相册同步周期</p></span></li>
+		</ul>
+		<div class="api-body">
+<div class="card" id="try">
+  <h2>🎲 实时随机预览<a class="h2-link" href="wall.php#wall">浏览壁纸墙 →</a></h2>
+  <div class="preview-wrap">
+    <div class="preview-box" id="previewBox">
+      <div class="spinner" id="spinner"></div>
+      <img id="previewImg" alt="随机壁纸" style="display:none">
+      <button class="dl-fab" id="dlFab" disabled title="下载原图">⬇ 下载</button>
+      <div class="preview-meta" id="previewMeta"></div>
+    </div>
+    <div class="controls">
+      <div class="ctrl-row">
+        <label class="note" for="albumSel">相册：</label>
+        <select id="albumSel"><option value="">全部图库（chevereto）</option></select>
+      </div>
+      <div class="ctrl-row">
+        <span class="note">方向：</span>
+        <span class="seg" id="orientSeg">
+          <button data-v="any" class="active">随机</button>
+          <button data-v="landscape">横屏</button>
+          <button data-v="portrait">竖屏</button>
+        </span>
+      </div>
+      <div class="ctrl-row">
+        <button class="btn" id="reroll">🔄 换一张</button>
+        <button class="btn ghost" id="openFull">↗ 打开原图</button>
+        <button class="btn ghost" id="downloadBtn">⬇ 下载原图</button>
+      </div>
+      <div class="ctrl-row">
+        <button class="btn" id="setWallpaperBtn" disabled>🖥 设为桌面壁纸</button>
+        <select id="arSel" title="设为桌面壁纸时的裁剪比例" style="min-width:170px">
+          <option value="16:9">裁剪 16:9（推荐）</option>
+          <option value="16:10">裁剪 16:10</option>
+          <option value="21:9">裁剪 21:9 带鱼屏</option>
+          <option value="9:16">裁剪 9:16 竖屏</option>
+          <option value="">原图不裁剪</option>
+        </select>
+        <span class="agent-pill" id="agentPill" data-state="checking">检测本机代理…</span>
+        <button class="btn ghost" id="connectAgentBtn" style="display:none">🔌 一键启动代理</button>
+      </div>
+      <div class="setlog" id="setLog"></div>
+
+      <!-- 代理离线时的引导：识别系统 → 给命令 → 兜底手动设置 -->
+      <div class="agent-guide" id="agentGuide">
+        <h4>本机代理还没运行</h4>
+        <p>浏览器沙箱不允许网页直接启动本机程序，所以第一次要装一个约 6MB 的小程序。装法很简单：<strong>下载 → 双击</strong>，它会自动完成全部配置——<strong>不用敲任何命令，也不用装 Node</strong>。</p>
+
+        <p class="dl-hero">
+          <a class="btn" id="agDlBtn" href="agent/wallpaper-agent-darwin-arm64" download>⬇ 下载并安装</a>
+          <span id="agDlAlts" class="note"></span>
+        </p>
+
+        <ol class="steps">
+          <li id="agStepDl">点上面按钮下载（零依赖的独立程序）</li>
+          <li id="agStepRun"><strong>双击下载好的文件</strong>，自动安装并开始工作，全程无需命令</li>
+          <li id="agStepDone">装完即开机自动常驻；以后网页点「🔌 一键启动代理」随时可唤回</li>
+        </ol>
+
+        <details class="gate">
+          <summary>⚠️ 双击时系统提示「无法打开 / 已保护」？点这里（首次下载都会遇到）</summary>
+          <p class="note" id="agentOsNote"></p>
+          <p class="note">习惯用终端的话，复制这条命令效果完全一样：</p>
+          <div class="cmdbox">
+            <code id="agentCmd">正在识别你的系统…</code>
+            <button class="btn ghost" id="copyCmdBtn">📋 复制</button>
+          </div>
+        </details>
+        <div class="guide-fallback">
+          <strong>不想装？</strong>点「⬇ 下载原图」把这张图存下来，再在系统设置里手动指定为壁纸即可（ macOS：系统设置 → 墙纸；Windows：设置 → 个性化 → 背景）。
+          <br>详细说明见下方 <a href="#agent">🖥 一键设为桌面壁纸（本机代理）</a>。
+        </div>
+      </div>
+
+      <p class="note">预览直接调用本服务的 <code>/random.php</code>，每次刷新都是真实随机结果。点「下载原图」可直接保存到本地，无需再「另存为」。<br><strong>「设为桌面壁纸」把当前这一张直接应用到你的电脑桌面</strong>，需要本机运行一个极小的 <a href="#agent">本地代理</a> —— 浏览器沙箱不允许网页直接改系统设置。</p>
+    </div>
+  </div>
+</div>
+
+<!-- 相册实时渲染 -->
+<div class="card" id="albums">
+  <h2>📚 相册（实时）</h2>
+  <div class="album-bar">
+    <span class="note">点击相册可在上方预览中随机抽一张；数据每 10 分钟自动同步。</span>
+    <span class="album-count" id="albumCount">加载中…</span>
+  </div>
+  <div class="album-grid" id="albumGrid"></div>
+</div>
+
+<!-- 快速开始 -->
+<div class="card" id="quick">
+  <h2>🚀 快速开始</h2>
+  <h3>浏览器直接访问（每次刷新随机一张）</h3>
+  <div class="endpoint"><span class="method">GET</span><span class="path">/random.php</span></div>
+  <h3>JSON 接口（返回图片链接，便于脚本/客户端调用）</h3>
+  <div class="endpoint"><span class="method">GET</span><span class="path">/random.php<span class="param">?format</span><span class="eq">=</span><span class="val">json</span></span></div>
+  <pre>{
+  "image_url": "http://tangjn.cn:9999/image.php?key=...",
+  "title": "二次元电脑壁纸",
+  "source": "chevereto",
+  "album_id": 22,
+  "album_name": "二次元电脑壁纸",
+  "width": 1920, "height": 1080,
+  "orientation": "landscape",
+  "total": 2634,
+  "key": "2026/03/18/100660091.jpg"
+}</pre>
+  <div class="tip">💡 要接第三方壁纸工具？请用下方 <a href="#wallpaper">直出端点 <code>/wallpaper.php</code></a> —— 它直接返回图片本身，不返回 JSON、也不跳转。<br>想把预览里的图<strong>一键贴到自己电脑桌面</strong>？见 <a href="#agent">🖥 一键设为桌面壁纸</a>，需要在本机跑一个极小的本地代理。</div>
+</div>
+
+<!-- 直出壁纸端点 -->
+<div class="card" id="wallpaper">
+  <h2>🖥 直出壁纸端点（第三方接入推荐）</h2>
+  <p class="note"><code>/wallpaper.php</code> 直接返回<strong>图片字节流</strong>（<code>Content-Type: image/*</code>），不是 JSON、不是 302 重定向、也不是 HTML 页面。把这个完整 URL 填进第三方壁纸工具的「图片 URL / 壁纸源」即可，<strong>每次请求自动换一张</strong>。</p>
+
+  <h3>基础用法</h3>
+  <div class="endpoint"><span class="method">GET</span><span class="path">/wallpaper.php</span></div>
+  <div class="endpoint"><span class="method">GET</span><span class="path">/wallpaper.php<span class="param">?orientation</span><span class="eq">=</span><span class="val">landscape</span></span></div>
+  <div class="endpoint"><span class="method">GET</span><span class="path">/wallpaper.php<span class="param">?orientation</span><span class="eq">=</span><span class="val">portrait</span><span class="param">&amp;size</span><span class="eq">=</span><span class="val">md</span></span></div>
+  <div class="endpoint"><span class="method">GET</span><span class="path">/wallpaper.php<span class="param">?mode</span><span class="eq">=</span><span class="val">chevereto</span><span class="param">&amp;album</span><span class="eq">=</span><span class="val">二次元电脑壁纸</span></span></div>
+
+  <h3>与 random.php 的区别</h3>
+  <table>
+    <tr><th>端点</th><th>响应内容</th><th>适用场景</th></tr>
+    <tr><td>/wallpaper.php</td><td>图片字节流（image/*）</td><td>第三方壁纸工具、自动换壁纸脚本</td></tr>
+    <tr><td>/random.php</td><td>浏览器 → HTML 预览页；工具 → 302 跳转</td><td>人工浏览、需要 JSON 元数据</td></tr>
+  </table>
+
+  <div class="tip">💡 响应带 <code>Cache-Control: no-store</code>，确保第三方每次刷新/轮询都拿到新图，不会被浏览器或代理缓存固定在同一张。筛选参数（<code>orientation</code> / <code>mode</code> / <code>album</code> / <code>size</code>）与 <code>random.php</code> 完全一致。</div>
+
+  <h3>🚫 去除黑边（ar 裁剪）</h3>
+  <p class="note">壁纸出现黑边，<strong>通常不是图片本身的问题</strong>，而是壁纸引擎用了「fit / contain（等比留边）」模式铺图：当图片宽高比与屏幕不一致时，两侧或上下就会被补成黑边（例如竖图当桌面、或 1.34:1 的图铺在 16:9 屏幕上）。<br>本端点支持按<strong>目标宽高比做「等比覆盖裁剪（cover）」</strong>后再输出，让图片恰好填满屏幕，黑边消失。</p>
+  <div class="endpoint"><span class="method">GET</span><span class="path">/wallpaper.php<span class="param">?ar</span><span class="eq">=</span><span class="val">16:9</span></span></div>
+  <div class="endpoint"><span class="method">GET</span><span class="path">/wallpaper.php<span class="param">?ar</span><span class="eq">=</span><span class="val">9:16</span><span class="param">&amp;max</span><span class="eq">=</span><span class="val">1440</span></span></div>
+  <div class="endpoint"><span class="method">GET</span><span class="path">/wallpaper.php<span class="param">?ar</span><span class="eq">=</span><span class="val">21:9</span></span></div>
+  <div class="endpoint"><span class="method">GET</span><span class="path">/wallpaper.php<span class="param">?ar</span><span class="eq">=</span><span class="val">1920x1080</span></span></div>
+  <div class="tip">💡 <code>ar</code> 支持 <code>16:9</code> / <code>9:16</code> / <code>21:9</code> / <code>1:1</code>，也可用分辨率表示（<code>1920x1080</code> 会自动换算）。<strong>裸 URL（<code>/wallpaper.php</code> 不传任何参数）默认就按 16:9 桌面比例裁剪直出，直接铺满横屏显示器</strong>；不传 <code>ar</code> 但带了 <code>orientation</code> 时，按 9:16（竖屏）/ 16:9（横屏）裁剪。<code>max</code> 控制裁剪后最长边上限（默认 2560，只缩小不放大，避免动辄几 MB）。屏幕不是 16:9 时（如 16:10、21:9、4:3）传 <code>ar=宽:高</code> 即可像素级铺满。</div>
+  <div class="tip">⚠️ 裁剪会裁掉图片边缘一部分内容（cover 原理），换来「无黑边铺满」。如果你希望<strong>保留完整图片</strong>，请在壁纸工具里把铺图方式改成「填充 / cover / 裁剪」，而不是「适应 / fit」——这样即使不传 <code>ar</code> 也不会有黑边。</div>
+</div>
+
+<!-- 一键设为桌面壁纸：本机代理 -->
+<div class="card" id="agent">
+  <h2>🖥 一键设为桌面壁纸（本机代理）</h2>
+  <p class="note">浏览器出于安全限制，<strong>网页 JS 永远无法直接修改系统壁纸</strong>——这条边界绕不过去。可行且干净的做法只有一个：在你电脑上跑一个极小的本地代理，网页只向 <code>127.0.0.1</code> 发一个 HTTP 请求，由代理调用系统原生命令完成更换。</p>
+  <pre>网页按钮  →  fetch('http://127.0.0.1:5899/set')  →  代理下载图片  →  系统 API  →  桌面壁纸更换</pre>
+
+  <h3>① 下载代理程序（不需要 Node）</h3>
+  <p class="note">代理是 <strong>Go 写的单文件二进制</strong>，<strong>零依赖</strong>——不用装 Node、不用 <code>npm install</code>、不用装任何运行时，下载下来直接能跑。按你的系统选一个：</p>
+  <table>
+    <tr><th>系统</th><th>下载</th><th>大小</th></tr>
+    <tr><td>macOS · Apple 芯片（M1/M2/M3…）</td><td><a href="agent/wallpaper-agent-darwin-arm64.zip" download>wallpaper-agent-darwin-arm64.zip</a></td><td>2.5 MB</td></tr>
+    <tr><td>macOS · Intel</td><td><a href="agent/wallpaper-agent-darwin-amd64.zip" download>wallpaper-agent-darwin-amd64.zip</a></td><td>2.7 MB</td></tr>
+    <tr><td>Windows · 64 位</td><td><a href="agent/wallpaper-agent-windows-amd64.exe" download>wallpaper-agent-windows-amd64.exe</a></td><td>6.6 MB</td></tr>
+    <tr><td>Linux · x86_64</td><td><a href="agent/wallpaper-agent-linux-amd64.zip" download>wallpaper-agent-linux-amd64.zip</a></td><td>2.7 MB</td></tr>
+    <tr><td>Linux · ARM64</td><td><a href="agent/wallpaper-agent-linux-arm64.zip" download>wallpaper-agent-linux-arm64.zip</a></td><td>2.4 MB</td></tr>
+  </table>
+  <div class="tip">📦 <strong>为什么 macOS / Linux 给的是 zip？</strong>浏览器下载的文件会丢失「可执行」权限位，双击会直接打不开。zip 能保住这个权限，解压出来双击就能跑——<strong>这是「双击即安装」能成立的前提</strong>。Windows 的 exe 不受权限位影响，所以直接下载 exe，少一步解压。</div>
+  <p class="note">想校验下载是否完整：<a href="agent/SHA256SUMS.txt" download>SHA256SUMS.txt</a>。<br>嫌选版本麻烦？直接用页面顶部引导框里的主按钮，它会按你的系统给出对应版本。</p>
+
+  <h3>② 双击一下就装好，以后再也不用管</h3>
+  <p class="note"><strong>下载完直接双击那个文件即可</strong>（macOS / Linux 先解压 zip）——程序检测到自己还没安装，会自动完成「拷到固定目录 + 开机自启 + 注册协议」三件事并开始工作，<strong>全程不需要敲任何命令</strong>。也可以显式执行：</p>
+  <pre># 双击 = 下面这条命令（什么都不加就是自动安装并启动）
+./wallpaper-agent-darwin-arm64
+
+# 想手动控制时用这几个子命令
+./wallpaper-agent-darwin-arm64 --install     # 只安装
+./wallpaper-agent-darwin-arm64 --status      # 看状态
+./wallpaper-agent-darwin-arm64 --uninstall   # 卸载
+./wallpaper-agent-darwin-arm64 --serve       # 纯服务模式（供 launchd / systemd 调用）</pre>
+  <div class="tip">🔐 <strong>首次运行会有一次系统安全提示</strong>——这是操作系统对「来自网络的程序」的常规检查，网页绕不过去，也无法代你点击。macOS：右键 → 打开；Windows：更多信息 → 仍要运行。<strong>只需这一次</strong>，之后完全无感。</div>
+  <p class="note">装完之后：开机自动常驻，进程崩了也会自动拉起；即便被手动关掉，页面上的 <strong>「🔌 一键启动代理」</strong>按钮能通过 <code>wallpaper://</code> 协议把它重新唤醒——不用再开终端敲命令。</p>
+
+  <h3>换端口 / 临时启动</h3>
+  <pre># 已装好后想换端口临时跑一份：用 --serve（纯服务模式，不会再触发安装）
+./wallpaper-agent-darwin-arm64 --serve  # Windows: .\wallpaper-agent-windows-amd64.exe --serve
+
+# 端口被占用就换一个（默认 5899）
+WALLPAPER_AGENT_PORT=5900 ./wallpaper-agent-darwin-arm64
+
+# Windows 换端口（PowerShell）
+$env:WALLPAPER_AGENT_PORT=5900; .\wallpaper-agent-windows-amd64.exe</pre>
+  <div class="tip">💡 代理只监听 <code>127.0.0.1</code>，不向局域网暴露。但它必须运行在<strong>已登录的桌面会话</strong>里——SSH 远程跑、或没有图形会话，换壁纸一定会失败。<br>各系统自启机制：macOS 写 LaunchAgent（<code>~/Library/LaunchAgents/com.wallpaperagent.plist</code>，KeepAlive 崩溃自愈）；Windows 写注册表 + 计划任务；Linux 写 systemd user unit + x-scheme-handler。</div>
+
+  <h3>③ 回到页面顶部点「🖥 设为桌面壁纸」</h3>
+  <p class="note">代理在线时，按钮右侧状态点会变绿。若端口不是默认的 5899，在这里改：</p>
+  <div class="ctrl-row">
+    <input class="agent-url" id="agentUrlInput" placeholder="http://127.0.0.1:5899">
+    <button class="btn ghost" id="agentUrlSave">保存并重测</button>
+  </div>
+  <div class="setlog" id="agentUrlLog"></div>
+
+  <h3>跨平台支持</h3>
+  <table>
+    <tr><th>系统</th><th>实现方式</th><th>说明</th></tr>
+    <tr><td>macOS</td><td>改 Dock 壁纸数据库 + 重启 Dock</td><td>无需任何系统授权。官方推荐的 System Events 方案要「辅助功能」权限，没授权时会挂到 AppleEvent 超时（实测卡满 2 分钟），所以不作为首选</td></tr>
+    <tr><td>Windows</td><td>直接 syscall 调 user32.dll 的 SystemParametersInfo</td><td>不经过 PowerShell，不需要管理员权限，速度更快</td></tr>
+    <tr><td>Linux</td><td>gsettings（GNOME / Cinnamon / MATE）· plasma-apply-wallpaperimage（KDE）· xfconf-query（XFCE）· feh（兜底）</td><td>自动识别桌面环境：<b>Cinnamon（Linux Mint）用独立 schema</b>；环境变量缺失时按进程探测；systemd 服务内固化 DISPLAY</td></tr>
+  </table>
+
+  <h3>代理接口</h3>
+  <div class="endpoint"><span class="method">GET</span><span class="path">/health<span class="note">   健康检查，页面用它判断代理是否在线</span></span></div>
+  <div class="endpoint"><span class="method">GET</span><span class="path">/current<span class="note">   读取当前壁纸（仅 macOS 支持）</span></span></div>
+  <div class="endpoint"><span class="method">POST</span><span class="path">/set<span class="param">   { "url": "图片地址" }</span></span></div>
+
+  <div class="tip">🔒 代理默认对所有网页开放调用（CORS <code>*</code>）以方便调试，代价是本机浏览器访问的任意页面理论上都能请求它换壁纸。长期自用建议写死来源或加口令：<br><code>WALLPAPER_AGENT_ORIGIN=http://192.168.31.251:9999 ./wallpaper-agent-darwin-arm64</code><br><code>WALLPAPER_AGENT_TOKEN=你的口令 ./wallpaper-agent-darwin-arm64</code>　（加口令后请求需带 <code>x-wallpaper-token</code> 头）</div>
+</div>
+
+<!-- 图源模式 -->
+<div class="card" id="mode">
+  <h2>🗂 图源模式（mode）</h2>
+  <p class="note">通过 <code>mode</code> 参数切换图源，默认 <code>minio</code>（直读 MinIO bucket）。</p>
+  <table>
+    <tr><th>mode</th><th>说明</th></tr>
+    <tr><td>minio</td><td>直接列 MinIO <code>picture</code> bucket（默认）</td></tr>
+    <tr><td>chevereto</td><td>图源取自 chevereto 图库目录（自带准确宽高，横竖屏筛选更精准，支持相册）</td></tr>
+  </table>
+  <h3>示例</h3>
+  <div class="endpoint"><span class="method">GET</span><span class="path">/random.php<span class="param">?mode</span><span class="eq">=</span><span class="val">chevereto</span><span class="param">&amp;format</span><span class="eq">=</span><span class="val">json</span></span></div>
+  <div class="endpoint"><span class="method">GET</span><span class="path">/random.php<span class="param">?mode</span><span class="eq">=</span><span class="val">chevereto</span><span class="param">&amp;album</span><span class="eq">=</span><span class="val">22</span></span></div>
+  <div class="endpoint"><span class="method">GET</span><span class="path">/random.php<span class="param">?mode</span><span class="eq">=</span><span class="val">chevereto</span><span class="param">&amp;album</span><span class="eq">=</span><span class="val">二次元电脑壁纸</span><span class="param">&amp;orientation</span><span class="eq">=</span><span class="val">portrait</span></span></div>
+  <div class="endpoint"><span class="method">GET</span><span class="path">/random.php<span class="param">?mode</span><span class="eq">=</span><span class="val">chevereto</span><span class="param">&amp;action</span><span class="eq">=</span><span class="val">albums</span></span></div>
+  <div class="tip">💡 <code>album</code> 支持相册 <strong>ID</strong> 或 <strong>名称</strong>（大小写不敏感）；可与 <code>orientation</code> 组合。</div>
+</div>
+
+<!-- 横竖屏 -->
+<div class="card" id="orientation">
+  <h2>📱 横竖屏自适应（orientation）</h2>
+  <table>
+    <tr><th>值</th><th>说明</th><th>适用</th></tr>
+    <tr><td><span class="param">landscape</span></td><td>w &gt; h 的横屏壁纸</td><td>电脑桌面</td></tr>
+    <tr><td><span class="param">portrait</span></td><td>h &gt; w 的竖屏壁纸</td><td>手机壁纸</td></tr>
+    <tr><td><span class="param">auto</span></td><td>按 User-Agent 自动判断</td><td>通用页面</td></tr>
+    <tr><td><em>不传</em></td><td>完全随机，不筛选</td><td>无限制</td></tr>
+  </table>
+</div>
+
+<!-- 图片代理 -->
+<div class="card" id="size">
+  <h2>🖼 图片代理（size）</h2>
+  <div class="endpoint"><span class="method">GET</span><span class="path">/image.php<span class="param">?key</span><span class="eq">=</span><span class="val">壁纸_key</span><span class="param">&amp;size</span><span class="eq">=</span><span class="val">md</span></span></div>
+  <p class="note">key 来自 <code>random.php</code> 响应里的 <code>key</code> 字段（即 MinIO 中的对象路径）。<code>size</code> 控制返回尺寸，后端为机械硬盘，<strong>优先用 <code>md</code>/<code>th</code> 可大幅降低 HDD 读取量与带宽</strong>；图片带不可变缓存（ETag + 1 年），重复访问命中浏览器缓存不再回源。</p>
+  <table>
+    <tr><th>size</th><th>说明</th><th>典型体积</th></tr>
+    <tr><td><span class="param">original</span></td><td>原图（默认）</td><td>1–5 MB</td></tr>
+    <tr><td><span class="param">md</span></td><td>中等（chevereto 预生成）</td><td>40–80 KB</td></tr>
+    <tr><td><span class="param">th</span></td><td>缩略图（chevereto 预生成）</td><td>28–56 KB</td></tr>
+  </table>
+  <div class="tip">💡 也可在 <code>random.php</code> 上直接加 <code>&amp;size=md</code>，其返回的 <code>image_url</code> 会自动带上该尺寸。</div>
+</div>
+
+<!-- 参数总览 -->
+<div class="card" id="params">
+  <h2>⚙️ 全部参数</h2>
+  <table>
+    <tr><th>参数</th><th>必填</th><th>可选值</th><th>说明</th></tr>
+    <tr><td>format</td><td>否</td><td>json</td><td>返回 JSON 而非图片</td></tr>
+    <tr><td>orientation</td><td>否</td><td>landscape / portrait / auto</td><td>横竖屏筛选；在 wallpaper.php 中还会按 16:9 / 9:16 自动裁剪去黑边</td></tr>
+    <tr><td>ar</td><td>否</td><td>16:9 / 9:16 / 21:9 / 1:1 / 1920x1080</td><td>wallpaper.php 与 image.php：按目标比例 cover 裁剪，消除铺图黑边</td></tr>
+    <tr><td>max</td><td>否</td><td>320–7680</td><td>配合 ar 使用：裁剪后最长边上限（默认 2560，只缩小不放大）</td></tr>
+    <tr><td>crop</td><td>否</td><td>0 / false / no / off</td><td>仅 wallpaper.php：显式关闭裁剪、直出原图（默认会自动按 16:9 铺满）</td></tr>
+    <tr><td>mode</td><td>否</td><td>minio / chevereto</td><td>图源模式（默认 minio）</td></tr>
+    <tr><td>album</td><td>否</td><td>相册 ID 或名称</td><td>仅 chevereto 模式：只从该相册随机</td></tr>
+    <tr><td>action</td><td>否</td><td>albums</td><td>仅 chevereto 模式：返回相册清单</td></tr>
+  </table>
+</div>
+
+<!-- 错误响应 -->
+<div class="card" id="errors">
+  <h2>⚠️ 错误响应</h2>
+  <pre>{
+  "error": true,
+  "message": "未找到相册「xxx」，请用 ?action=albums 查看可用相册",
+  "available_albums": ["1:NSFW", "2:someacg", "..."]
+}</pre>
+</div>
+
+
+			<footer><p>Powered by MinIO &amp; chevereto &amp; PHP · 自建壁纸库 · 样式参考 <a href="https://codepen.io/saglik216/pen/OPLogNY" target="_blank" rel="noopener">AdminHub v2.1</a></p></footer>
+		</div>
+	</main>
+</section>
+<script>
+
+const API = '/random.php';
+const $ = (id) => document.getElementById(id);
+
+let currentAlbum = '';
+let currentOrient = 'any';
+let lastImageUrl = '';   // 预览用（中等尺寸 md，加载快、省 HDD 读取）
+let lastFullUrl = '';    // 打开原图用（原图 original）
+let lastAlbumName = '';  // 当前图片所属相册名（用于下载文件名）
+
+async function loadAlbums() {
+  try {
+    const res = await fetch(`${API}?mode=chevereto&action=albums`, { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    const albums = (data.albums || []).filter(a => a.count > 0);
+    albums.sort((a, b) => b.count - a.count);
+    $('albumCount').textContent = `共 ${albums.length} 个相册 · 更新于 ${new Date((data.updated || 0) * 1000).toLocaleString('zh-CN')}`;
+
+    const sel = $('albumSel');
+    $('albumGrid').innerHTML = '';   // 先清空，不然复位/重试时会与已有卡片并排堆叠
+    albums.forEach(a => {
+      const o = document.createElement('option');
+      o.value = a.id; o.textContent = `${a.name}（${a.count}）`;
+      sel.appendChild(o);
+      // grid card
+      const card = document.createElement('div');
+      card.className = 'album-card';
+      card.dataset.id = a.id;
+      card.innerHTML = `<div class="album-name">${escapeHtml(a.name)}</div>
+                        <div class="album-sub">${a.count} 张</div>
+                        <span class="tag">点击随机预览 →</span>`;
+      card.addEventListener('click', () => {
+        sel.value = a.id;
+        currentAlbum = String(a.id);
+        setActiveCard(a.id);
+        loadPreview();
+      });
+      $('albumGrid').appendChild(card);
+    });
+  } catch (e) {
+    $('albumCount').textContent = '相册加载失败';
+    $('albumGrid').innerHTML = `<div class="state">无法加载相册列表：${escapeHtml(e.message)}（请确认 chevereto 同步脚本与 JSON 是否正常）</div>`;
+  }
+}
+
+function setActiveCard(id) {
+  document.querySelectorAll('.album-card').forEach(c => {
+    c.classList.toggle('active', c.dataset.id === String(id));
+  });
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+async function loadPreview() {
+  const box = $('previewBox');
+  $('spinner').style.display = 'block';
+  $('previewImg').style.display = 'none';
+  $('previewMeta').textContent = '';
+  $('dlFab').disabled = true;
+  $('downloadBtn').disabled = true;
+
+  let url = `${API}?mode=chevereto&format=json&size=md`;
+  if (currentAlbum) url += `&album=${encodeURIComponent(currentAlbum)}`;
+  if (currentOrient && currentOrient !== 'any') url += `&orientation=${currentOrient}`;
+
+  try {
+    const res = await fetch(url + `&_=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) {
+      let msg = 'HTTP ' + res.status;
+      try { const ed = await res.json(); if (ed && ed.message) msg = ed.message; } catch (_) {}
+      throw new Error(msg);
+    }
+    const d = await res.json();
+    lastImageUrl = d.image_url || '';
+    lastAlbumName = d.album_name || '';
+    // 原图地址：把 size=md 换成 size=original（若无 size 则追加）
+    lastFullUrl = lastImageUrl.replace(/([?&]size=)md\b/, '$1original');
+    if (lastFullUrl === lastImageUrl && lastImageUrl && !/[?&]size=/.test(lastImageUrl)) {
+      lastFullUrl = lastImageUrl + (lastImageUrl.includes('?') ? '&' : '?') + 'size=original';
+    }
+    const img = $('previewImg');
+    img.onload = () => {
+      $('spinner').style.display = 'none';
+      img.style.display = 'block';
+      $('dlFab').disabled = false;
+      $('downloadBtn').disabled = false;
+    };
+    img.src = lastImageUrl;
+    const album = d.album_name ? ` · ${d.album_name}` : '';
+    const dim = (d.width && d.height) ? ` · ${d.width}×${d.height}` : '';
+    const ori = d.orientation ? ` · ${d.orientation}` : '';
+    $('previewMeta').textContent = `图源 ${d.source || ''}${album}${dim}${ori}`;
+  } catch (e) {
+    $('spinner').style.display = 'none';
+    $('previewMeta').textContent = '加载失败：' + e.message;
+  }
+}
+
+// events
+$('albumSel').addEventListener('change', (e) => {
+  currentAlbum = e.target.value;
+  setActiveCard(currentAlbum);
+  loadPreview();
+});
+$('orientSeg').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  currentOrient = b.dataset.v;
+  document.querySelectorAll('#orientSeg button').forEach(x => x.classList.toggle('active', x === b));
+  loadPreview();
+});
+$('reroll').addEventListener('click', loadPreview);
+$('openFull').addEventListener('click', () => { if (lastFullUrl) window.open(lastFullUrl, '_blank'); });
+$('previewImg').addEventListener('click', () => { if (lastFullUrl) window.open(lastFullUrl, '_blank'); });
+
+// 下载原图：fetch → blob 触发浏览器下载，免去「另存为」
+// 用 blob 而非裸锚点，可避免跨源（如页面在 192.168.x 打开、图链是 tangjn.cn）时浏览器内联打开而非下载。
+async function downloadWallpaper() {
+  if (!lastFullUrl) return;
+  // 文件名：相册名（若有）+ MinIO key 的文件名部分
+  let name = '';
+  try {
+    const u = new URL(lastFullUrl, location.href);
+    const key = u.searchParams.get('key') || '';
+    const base = key.split('/').pop() || 'wallpaper.jpg';
+    name = lastAlbumName ? (sanitizeName(lastAlbumName) + '_' + base) : base;
+  } catch (_) {
+    name = 'wallpaper.jpg';
+  }
+  try {
+    const res = await fetch(lastFullUrl, { cache: 'force-cache' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const blob = await res.blob();
+    const objUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = objUrl;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(objUrl), 2000);
+  } catch (e) {
+    // 兜底：直接新开标签页（可能被内联打开，用户仍可另存为）
+    window.open(lastFullUrl, '_blank');
+  }
+}
+
+function sanitizeName(s) {
+  return String(s).replace(/[\\/:*?"<>|]+/g, '_').replace(/\s+/g, '_').slice(0, 60);
+}
+
+$('downloadBtn').addEventListener('click', downloadWallpaper);
+$('dlFab').addEventListener('click', downloadWallpaper);
+
+/* ============================================================
+   一键设为桌面壁纸 —— 调用本机 127.0.0.1 的 wallpaper-agent
+   浏览器沙箱不允许网页改系统设置，所以这一步必须交给本机代理。
+   ============================================================ */
+const AGENT_KEY = 'wallpaperAgentBase';
+const DEFAULT_AGENT = 'http://127.0.0.1:5899';
+
+function getAgentBase() {
+  return (localStorage.getItem(AGENT_KEY) || DEFAULT_AGENT).replace(/\/+$/, '');
+}
+function agentApi(p) {
+  return getAgentBase() + p;
+}
+function writeLog(el, text, cls) {
+  el.className = 'setlog' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+}
+
+/**
+ * 生成「设为壁纸」用的图片地址。
+ * 关键：用当前预览这一张的 key 走 image.php，而不是走 wallpaper.php
+ *      —— 后者会重新随机一张，跟用户预览的根本不是同一张。
+ */
+function buildWallpaperUrl() {
+  if (!lastFullUrl) return '';
+  const ar = ($('arSel') && $('arSel').value) || '';
+  try {
+    const u = new URL(lastFullUrl, location.href);
+    u.searchParams.delete('ar');          // 避免重复叠加
+    if (ar) u.searchParams.set('ar', ar); // 需要时用 image.php 的裁剪能力去黑边
+    return u.toString();
+  } catch (_) {
+    return lastFullUrl + (ar ? (lastFullUrl.includes('?') ? '&' : '?') + 'ar=' + encodeURIComponent(ar) : '');
+  }
+}
+
+/* ── 访问者系统识别：离线时给出对应的安装命令 ── */
+function detectOS() {
+  const ua = navigator.userAgent || '';
+  if (/Windows/i.test(ua)) return 'win';
+  if (/Android/i.test(ua)) return 'android';
+  if (/iPhone|iPad|iPod/i.test(ua)) return 'ios';
+  if (/Macintosh|Mac OS X/i.test(ua)) return 'mac';
+  if (/Linux/i.test(ua)) return 'linux';
+  return 'unknown';
+}
+
+/** 首次运行来自网络的程序，各系统都会拦一次。这里给出放行办法（用 innerHTML 渲染） */
+const OS_NOTE = {
+  mac: 'macOS 的 Gatekeeper 会拦住从网上下载的程序。在「访达」里<strong>右键</strong>点刚下载的文件 → 选「打开」→ 再点一次「打开」，就会放行并自动安装。<strong>只此一次</strong>，之后不再提示。',
+  win: 'Windows SmartScreen 会提示「Windows 已保护你的电脑」。点「<strong>更多信息</strong>」→「<strong>仍要运行</strong>」即可，程序会自动完成安装。只此一次。',
+  linux: 'Linux 下从浏览器直接下载的文件会丢掉执行权限，所以这里给的是 <code>.zip</code>——用文件管理器解压后，解压出来的文件自带可执行权限，<strong>双击即可运行</strong>。若仍提示无法执行，右键 → 属性 → 勾选「允许作为程序执行」，或终端 <code>chmod +x 文件名</code>。',
+  android: '⚠️ 检测到你在手机上。手机系统不允许第三方随意更换壁纸，这个代理方案不适用——请直接在电脑上操作。',
+  ios: '⚠️ 检测到你在 iPhone/iPad 上。iOS 不支持此方案，请在 Mac 或 Windows 电脑上操作。',
+  unknown: '各系统首次运行来自网络的程序都会有一次安全提示，选「仍要运行 / 打开」放行即可。',
+};
+
+/** 各系统的一键安装命令：自动识别 CPU 架构 → 下载 → 赋权 → --install
+ *  用 location.origin 拼地址，换域名也不用改代码 */
+function agentCmdFor(os) {
+  const base = (location.origin || '') + '/agent';
+  switch (os) {
+    case 'mac':
+      // uname -m：Apple 芯片返回 arm64，Intel 返回 x86_64（映射成文件名里的 amd64）
+      return `a=$(uname -m); [ "$a" = "x86_64" ] && a=amd64; ` +
+        `curl -L -o wa "${base}/wallpaper-agent-darwin-$a" && chmod +x wa && ./wa --install`;
+    case 'linux':
+      return `a=$(uname -m); case "$a" in x86_64) a=amd64;; aarch64) a=arm64;; esac; ` +
+        `curl -L -o wa "${base}/wallpaper-agent-linux-$a" && chmod +x wa && ./wa --install`;
+    case 'win':
+      return `iwr -Uri "${base}/wallpaper-agent-windows-amd64.exe" -OutFile wa.exe; .\\wa.exe --install`;
+    default:
+      return `# 请在要换壁纸的那台电脑上打开本页，会自动生成对应系统的命令`;
+  }
+}
+
+/** 手动下载按钮的链接（架构无法从 UA 可靠判断，所以给出主推 + 备选） */
+function agentDownloadFor(os) {
+  const base = 'agent';
+  switch (os) {
+    case 'mac':
+      return {
+        // 必须下 zip：浏览器直接下载的二进制没有执行权限，双击打不开
+        href: `${base}/wallpaper-agent-darwin-arm64.zip`,
+        name: 'wallpaper-agent-darwin-arm64.zip',
+        label: 'macOS · Apple 芯片',
+        alts: 'Intel Mac 请下 <a href="agent/wallpaper-agent-darwin-amd64.zip" download>darwin-amd64.zip</a>',
+      };
+    case 'linux':
+      return {
+        href: `${base}/wallpaper-agent-linux-amd64.zip`,
+        name: 'wallpaper-agent-linux-amd64.zip',
+        label: 'Linux · x86_64',
+        alts: 'ARM 机器请下 <a href="agent/wallpaper-agent-linux-arm64.zip" download>linux-arm64.zip</a>',
+      };
+    case 'win':
+      return {
+        // exe 不受权限位影响，直接下载反而少一步解压
+        href: `${base}/wallpaper-agent-windows-amd64.exe`,
+        name: 'wallpaper-agent-windows-amd64.exe',
+        label: 'Windows · 64 位',
+        alts: '仅支持 64 位 Windows',
+      };
+    default:
+      return { href: `${base}/`, name: 'wallpaper-agent', label: '选择你的系统', alts: '' };
+  }
+}
+
+/** 通过 wallpaper:// 协议唤醒本机代理。
+ *  用一个隐藏 iframe 发起 —— 协议没注册时浏览器会静默忽略，不会把当前页面跳走。 */
+function launchAgentViaScheme() {
+  let f = document.getElementById('__agentLauncher');
+  if (!f) {
+    f = document.createElement('iframe');
+    f.id = '__agentLauncher';
+    f.style.display = 'none';
+    document.body.appendChild(f);
+  }
+  try {
+    f.src = 'wallpaper://ping?_=' + Date.now();
+  } catch (_) {
+    return false;
+  }
+  return true;
+}
+
+/** 显示离线引导 */
+function showAgentGuide() {
+  const g = $('agentGuide');
+  if (!g) return;
+  g.classList.add('show');
+  const os = detectOS();
+  const note = $('agentOsNote');
+  if (note) note.textContent = OS_NOTE[os] || OS_NOTE.unknown;
+
+  // 按系统生成「下载 + 安装」的一键命令与手动下载链接
+  const cmdEl = $('agentCmd');
+  if (cmdEl) cmdEl.textContent = agentCmdFor(os);
+  const dl = agentDownloadFor(os);
+  const dlBtn = $('agDlBtn');
+  if (dlBtn) {
+    dlBtn.href = dl.href;
+    dlBtn.setAttribute('download', dl.name);
+    dlBtn.textContent = '⬇ 手动下载：' + dl.name;
+  }
+  const altsEl = $('agDlAlts');
+  if (altsEl) altsEl.innerHTML = dl.alts || '';
+
+  // 步骤文案按系统定制（zip 与 exe 的操作不同）
+  const st = AGENT_STEPS[os];
+  if (st) {
+    const dl2 = $('agStepDl');
+    const run = $('agStepRun');
+    if (dl2) dl2.innerHTML = st.dl;
+    if (run) run.innerHTML = st.run;
+  }
+
+  const btn = $('connectAgentBtn');
+  if (btn) btn.style.display = (os === 'android' || os === 'ios') ? 'none' : '';
+}
+
+function hideAgentGuide() {
+  const g = $('agentGuide');
+  if (g) g.classList.remove('show');
+  const btn = $('connectAgentBtn');
+  if (btn) btn.style.display = 'none';
+}
+
+/** 检测本机代理是否在线 */
+async function checkAgent() {
+  const pill = $('agentPill');
+  const btn = $('setWallpaperBtn');
+  pill.dataset.state = 'checking';
+  pill.textContent = '正在检测本机代理…';
+
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 4000); // 代理没开时别让请求吊太久
+  try {
+    const res = await fetch(agentApi('/health'), { cache: 'no-store', signal: ctl.signal });
+    clearTimeout(timer);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const d = await res.json();
+    if (!d.ok || !d.supported) throw new Error('代理不支持当前系统');
+    pill.dataset.state = 'online';
+    pill.textContent = `代理已连接 · ${d.platform}`;
+    btn.disabled = false;
+    hideAgentGuide();
+    return true;
+  } catch (e) {
+    clearTimeout(timer);
+    pill.dataset.state = 'offline';
+    pill.textContent = '本机代理未运行';
+    btn.disabled = true;
+    showAgentGuide();
+    return false;
+  }
+}
+
+/**
+ * 「🔌 一键启动代理」：先尝试用协议唤醒，唤醒后重新探活。
+ * 这是代理没常驻时最省事的一步 —— 前提是该机器执行过 --install。
+ */
+async function connectAgent() {
+  const btn = $('connectAgentBtn');
+  const log = $('setLog');
+  const pill = $('agentPill');
+
+  btn.disabled = true;
+  btn.textContent = '正在唤醒…';
+  pill.dataset.state = 'checking';
+  pill.textContent = '正在唤醒本机代理…';
+  writeLog(log, '已发起 wallpaper:// 唤起。若系统弹出「是否允许打开」请点允许…');
+
+  launchAgentViaScheme();
+
+  // 给系统一点时间拉起进程，然后反复探活
+  for (let i = 0; i < 8; i++) {
+    await new Promise((r) => setTimeout(r, 600));
+    const ok = await checkAgent();
+    if (ok) {
+      writeLog(log, '代理已唤醒 ✓ 现在可以直接点「设为桌面壁纸」了', 'ok');
+      btn.disabled = false;
+      btn.textContent = '🔌 一键启动代理';
+      return;
+    }
+  }
+
+  btn.disabled = false;
+  btn.textContent = '🔌 一键启动代理';
+  writeLog(log, '没能唤醒代理 —— 说明这台电脑还没装过它。请按下方红色框里的步骤执行 --install（只需一次），之后开机自动常驻。', 'err');
+}
+
+/** 把当前预览的图设为桌面壁纸 */
+async function setDesktopWallpaper() {
+  const btn = $('setWallpaperBtn');
+  const log = $('setLog');
+  const target = buildWallpaperUrl();
+
+  if (!target) {
+    writeLog(log, '预览还没加载好，稍等一下再点', 'err');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = '正在设置…';
+  writeLog(log, '正在下载到本机并调用系统接口…');
+
+  try {
+    const res = await fetch(agentApi('/set'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: target }),
+    });
+    const d = await res.json().catch(() => ({ ok: false, error: '代理返回了非法响应' }));
+    if (!res.ok || !d.ok) throw new Error(d.error || ('HTTP ' + res.status));
+
+    const kb = d.bytes ? Math.round(d.bytes / 1024) : 0;
+    writeLog(log, `已设为桌面壁纸 ✓  ${d.method || ''}${kb ? ' · ' + kb + ' KB' : ''}`, 'ok');
+  } catch (e) {
+    let msg = e.message;
+    if (e.name === 'TypeError' || /failed to fetch/i.test(msg)) {
+      msg = '连不上本机代理。确认 wallpaper-agent 是否还在运行（见下方「一键设为桌面壁纸」说明）';
+    }
+    writeLog(log, '设置失败：' + msg, 'err');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🖥 设为桌面壁纸';
+  }
+}
+
+// 自定义代理地址
+if (localStorage.getItem(AGENT_KEY)) {
+  $('agentUrlInput').value = localStorage.getItem(AGENT_KEY);
+}
+$('agentUrlSave').addEventListener('click', async () => {
+  const v = ($('agentUrlInput').value || '').trim().replace(/\/+$/, '');
+  if (v) localStorage.setItem(AGENT_KEY, v);
+  else localStorage.removeItem(AGENT_KEY);
+  const ok = await checkAgent();
+  writeLog($('agentUrlLog'), ok ? '已保存并连接成功：' + getAgentBase() : '已保存，但仍连不上，检查地址与代理进程', ok ? 'ok' : 'err');
+});
+
+$('setWallpaperBtn').addEventListener('click', setDesktopWallpaper);
+$('connectAgentBtn').addEventListener('click', connectAgent);
+
+// 复制安装命令
+$('copyCmdBtn').addEventListener('click', async () => {
+  const cmd = ($('agentCmd') && $('agentCmd').textContent) || '';
+  const b = $('copyCmdBtn');
+  try {
+    await navigator.clipboard.writeText(cmd);
+    b.textContent = '✓ 已复制';
+  } catch (_) {
+    // 剪贴板 API 在非 HTTPS 下可能被拒，退化成选中文本
+    const r = document.createRange();
+    r.selectNodeContents($('agentCmd'));
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(r);
+    b.textContent = '请按 ⌘/Ctrl+C';
+  }
+  setTimeout(() => { b.textContent = '📋 复制'; }, 2000);
+});
+
+checkAgent();
+
+loadAlbums();
+loadPreview();
+
+</script>
+<script>
+/* ===== 页面壳：侧栏、主题、目录高亮、端点筛选 ===== */
+(function () {
+  const $ = (id) => document.getElementById(id);
+
+  /* 表格套一层滚动容器：原文档表格列多，窄屏直接排会挤成竖排 */
+  document.querySelectorAll('.api-body table').forEach(t => {
+    const w = document.createElement('div'); w.className = 'xscroll';
+    t.parentNode.insertBefore(w, t); w.appendChild(t);
+  });
+
+  const sidebar = $('sidebar');
+  $('menuBar').addEventListener('click', () => sidebar.classList.toggle('hide'));
+  function fit() {
+    if (window.innerWidth <= 576) sidebar.classList.add('hide');
+    else sidebar.classList.remove('hide');
+  }
+  window.addEventListener('resize', fit); fit();
+
+  const sw = $('switch-mode');
+  try { if (localStorage.getItem('wp-api-theme') === 'dark') { sw.checked = true; document.body.classList.add('dark'); } } catch (e) {}
+  sw.addEventListener('change', () => {
+    document.body.classList.toggle('dark', sw.checked);
+    try { localStorage.setItem('wp-api-theme', sw.checked ? 'dark' : 'light'); } catch (e) {}
+  });
+
+  const links = Array.from(document.querySelectorAll('#sidebar .side-menu.top a'));
+  const main = document.querySelector('#content main');   /* 这个模板的滚动发生在 main 内部，不是 window */
+  function mark() {
+    const base = main.getBoundingClientRect().top;
+    let cur = 'top';
+    links.forEach(a => {
+      const t = $(a.dataset.target);
+      if (t && t.getBoundingClientRect().top - base <= 130) cur = a.dataset.target;
+    });
+    links.forEach(a => a.parentElement.classList.toggle('active', a.dataset.target === cur));
+  }
+  let raf = 0;
+  main.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; mark(); }); }, { passive: true });
+  window.addEventListener('load', mark);
+
+  /* 搜索：按卡片标题与正文过滤，命中数写进统计卡 */
+  const cards = Array.from(document.querySelectorAll('.api-body .card'));
+  $('statEndpoints').textContent = cards.length;
+  const input = $('searchInput');
+  function filter() {
+    const q = input.value.trim().toLowerCase();
+    let n = 0;
+    cards.forEach(c => {
+      const hit = !q || c.textContent.toLowerCase().includes(q) || (c.id || '').includes(q);
+      c.classList.toggle('filter-hide', !hit);
+      if (hit) n++;
+    });
+    $('statEndpoints').textContent = n;
+  }
+  input.addEventListener('input', filter);
+  $('searchForm').addEventListener('submit', e => { e.preventDefault(); filter(); input.blur(); });
+
+  /* 顶部服务状态：/health 探活 */
+  fetch('/random.php?mode=chevereto&action=albums', { cache: 'no-store' }).then(r => r.ok ? r.json() : Promise.reject()).then(d => {
+    $('apiBadge').textContent = d.albums ? '● 服务在线' : '● 服务异常';
+  }).catch(() => { $('apiBadge').textContent = '● 文档页'; });
+})();
+</script>
+</body>
+</html>
