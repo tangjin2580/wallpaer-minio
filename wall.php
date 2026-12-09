@@ -665,6 +665,7 @@ const API = 'random.php';
 const AGENT_KEY = 'wallpaperAgentBase';
 const DEFAULT_AGENT = 'http://127.0.0.1:5899';
 const PER_PAGE = 48;
+const REDUCE_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const S = {
   mode: 'wall',          // wall | flip | cards
@@ -749,9 +750,31 @@ function setImg(el, it, max) {
   const token = (el._tk = (el._tk || 0) + 1);
   const pre = new Image();
   pre.onload = () => {
-    if (el._tk === token) el.src = full;
+    if (el._tk !== token) return;
+    el.src = full;
+    focusReveal(el);
   };
   pre.src = full;
+}
+
+/**
+ * 「拉取原图」的过渡：从虚化的预览合焦到清晰大图，像相机对焦。
+ * 只动 filter —— 灯箱的 pop（opacity/transform）、手风琴展开的 scale、
+ * 翻页的 3D transform 各自独立，互不覆盖；动画结束自动回到各自 CSS 值。
+ * 背景虚化层（.cimg）本就该糊，跳过。
+ */
+function focusReveal(el) {
+  if (!el || !el.animate || REDUCE_MOTION) return;
+  if (el.classList.contains('cimg')) return;
+  // 连续翻页时先撤掉上一次的对焦，否则会读到它的中间值、叠出残留模糊
+  el.getAnimations().forEach(a => { if (a.id === 'focusReveal') a.cancel(); });
+  const base = getComputedStyle(el).filter;
+  const b = (!base || base === 'none') ? '' : base + ' ';
+  const anim = el.animate(
+    [{ filter: b + 'blur(8px)' }, { filter: base || 'none' }],
+    { duration: 420, easing: 'cubic-bezier(.2,.7,.3,1)' }
+  );
+  anim.id = 'focusReveal';
 }
 
 // 任何预览图失败（500 / 网络抖动）→ 退回小图，页面不会留白；只降级一次，避免死循环
