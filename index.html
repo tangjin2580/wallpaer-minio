@@ -318,7 +318,7 @@
 
   .tilt-card {
     position: relative; width: 100%; aspect-ratio: 4 / 3;
-    border-radius: 22px; background-size: cover; background-position: center;
+    border-radius: 22px; overflow: hidden;
     background-color: var(--card);
     box-shadow: 0 26px 60px -28px color-mix(in srgb, var(--ink) 52%, transparent),
                 0 2px 10px -4px color-mix(in srgb, var(--ink) 30%, transparent),
@@ -326,8 +326,20 @@
     transition: transform .35s cubic-bezier(.2,.7,.2,1), box-shadow .35s ease;
     transform-style: preserve-3d; will-change: transform;
   }
-  .tilt-card::after {   /* 底部柔和压暗，让白字读得清（不用重黑投影） */
+  /* 交叉淡化：::before 承载「上一张」，主体背景是「当前张」。
+     换图时新图从 opacity:0 淡入，旧图一直在底层，全程无空白帧。 */
+  .tilt-card::before {
     content: ''; position: absolute; inset: 0; border-radius: inherit;
+    background-image: var(--prev-img, none); background-size: cover; background-position: center;
+    z-index: 0;
+  }
+  .tilt-card .tilt-face {
+    position: absolute; inset: 0; border-radius: inherit; z-index: 1;
+    background-size: cover; background-position: center;
+    opacity: var(--face-o, 1); transition: opacity .62s cubic-bezier(.4,0,.2,1);
+  }
+  .tilt-card::after {   /* 底部柔和压暗，让白字读得清（不用重黑投影） */
+    content: ''; position: absolute; inset: 0; border-radius: inherit; z-index: 1;
     background: linear-gradient(0deg, rgba(18,14,24,.52), transparent 38%);
     pointer-events: none;
   }
@@ -1903,6 +1915,7 @@
     <div class="tilt-under u2" id="tiltUnder2"></div>
     <div class="tilt-under u1" id="tiltUnder1"></div>
     <div class="tilt-card" id="tiltCard">
+      <div class="tilt-face" id="tiltFace"></div>
       <div class="tilt-glow" id="tiltGlow"></div>
       <div class="tilt-info">
         <span class="tilt-badge">Now Showing</span>
@@ -2235,16 +2248,42 @@ const $ = (id) => document.getElementById(id);
   const tiltAl   = $('tiltAlbum');
   let curItems = [];      // 当前抽到的壁纸，下载按钮取第一张
 
-  /* 用离屏 Image 预解码后再换背景，配合 CSS opacity 过渡做自然淡入淡出，
-     避免直接替换 background-image 造成的白闪。 */
-  function fadeSwap(el, url) {
+  /* 主卡交叉淡化：旧图定格到 ::before 打底，新图在 face 层从透明淡入，
+     过渡完成后撤掉旧图。全程有底图，不再出现「清空→蹦出」的空白帧。 */
+  function crossfadeCard(url) {
+    if (!card || card._url === url) return;
+    card._url = url;
+    const face = card.querySelector('.tilt-face') || card;
+    const commit = () => {
+      if (card._url !== url) return;
+      card.style.setProperty('--prev-img', face._shown ? `url("${face._shown}")` : 'none');
+      face.style.backgroundImage = `url("${url}")`;
+      face._shown = url;
+      // face 从 0 淡入；先临时关过渡把初值钉在 0，强制回流后再恢复过渡
+      face.style.transition = 'none';
+      face.style.setProperty('--face-o', '0');
+      void face.offsetWidth;
+      face.style.transition = '';
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (card._url === url) face.style.setProperty('--face-o', '1');
+      }));
+      clearTimeout(card._prevTimer);
+      card._prevTimer = setTimeout(() => card.style.setProperty('--prev-img', 'none'), 720);
+    };
+    const img = new Image();
+    img.onload = commit; img.onerror = commit; img.src = url;
+    if (img.complete) commit();          // 缓存命中时兜底
+  }
+
+  /* 预览层：本身带 opacity 过渡，沿用淡出→淡入即可 */
+  function fadeUnder(el, url) {
     if (!el || el._url === url) return;
     el._url = url;
     el.style.opacity = '0';
+    const show = () => { if (el._url === url) { el.style.backgroundImage = `url("${url}")`; el.style.opacity = ''; } };
     const img = new Image();
-    img.onload = () => { if (el._url === url) { el.style.backgroundImage = `url("${url}")`; el.style.opacity = ''; } };
-    img.onerror = () => { if (el._url === url) { el.style.backgroundImage = `url("${url}")`; el.style.opacity = ''; } };
-    img.src = url;
+    img.onload = show; img.onerror = show; img.src = url;
+    if (img.complete) show();
   }
 
   function syncCard(list, total) {
@@ -2254,10 +2293,10 @@ const $ = (id) => document.getElementById(id);
     if (!it) return;
     // 卡片用清晰版 md，背景用模糊的同源图 —— 两者指向同一张壁纸
     const url = it.md || it.thumb || it.full;
-    fadeSwap(card, url);
+    crossfadeCard(url);
     // 后方两张预览取同批的第 2、3 张，形成画廊纵深
-    fadeSwap(under1, (curItems[1] && (curItems[1].md || curItems[1].thumb)) || url);
-    fadeSwap(under2, (curItems[2] && (curItems[2].md || curItems[2].thumb)) || url);
+    fadeUnder(under1, (curItems[1] && (curItems[1].md || curItems[1].thumb)) || url);
+    fadeUnder(under2, (curItems[2] && (curItems[2].md || curItems[2].thumb)) || url);
     if (cardName && cardName.textContent !== (it.name || '')) {
       cardName.textContent = it.name || '随机壁纸';
     }
@@ -2286,8 +2325,12 @@ const $ = (id) => document.getElementById(id);
     }
   }
 
+  /* 换背景也做交叉淡化：旧层留在底下打底，新层从 0 淡入到目标透明度，
+     淡入完成后统一清理旧层。用坟场数组累积，快速连点也不会漏删。 */
+  const graveyard = [];
   function applyBackdrop(list, total) {
-    LAYERS.splice(0).forEach(o => o.el.remove());
+    const isSwap = LAYERS.length > 0;      // 是否已有旧背景（换图 vs 首次加载）
+    graveyard.push(...LAYERS.splice(0));
 
     list.slice(0, N).forEach((it, i) => {
       const im = document.createElement('img');
@@ -2301,10 +2344,22 @@ const $ = (id) => document.getElementById(id);
       LAYERS.push({ el: im, w: -1 });
     });
 
-    paintLayers(window.scrollY);
+    // 首次加载没有旧层：同步 paint，让首屏背景立刻就位。
+    // 换图有旧层打底：强制回流 + 双 rAF 后再写目标透明度，触发 .bgly 的淡入过渡。
+    if (isSwap) {
+      void mover.offsetWidth;
+      requestAnimationFrame(() => requestAnimationFrame(() => paintLayers(window.scrollY)));
+    } else {
+      paintLayers(window.scrollY);
+    }
     stack.classList.add('on');
     syncCard(list, total);
     if (list[0]) extractPalette(list[0].md || list[0].thumb);
+
+    clearTimeout(applyBackdrop._cleanup);
+    applyBackdrop._cleanup = setTimeout(() => {
+      while (graveyard.length) graveyard.pop().el.remove();
+    }, 1000);
   }
 
   /* ---------- 导航点 ---------- */
