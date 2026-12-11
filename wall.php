@@ -1044,6 +1044,7 @@ header('Cache-Control: no-cache, must-revalidate');
     .lg-items::-webkit-scrollbar { display: none; }
   }
 </style>
+<script src="/dl-dedupe.js?v=1"></script>
 </head>
 <body>
 
@@ -1825,22 +1826,17 @@ window.addEventListener('scroll', () => armNearCheck(), { passive: true });
 // ============================================================
 // 下载 & 设为壁纸
 // ============================================================
-async function downloadItem(it) {
+function downloadItem(it) {
   const name = it.name || ('wallpaper-' + Date.now() + '.jpg');
-  try {
-    const r = await fetch(it.full, { cache: 'force-cache' });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const b = await r.blob();
-    const url = URL.createObjectURL(b);
-    const a = document.createElement('a');
-    a.href = url; a.download = name;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 3000);
-    toast('已开始下载 · ' + name, 'ok');
-  } catch (e) {
-    window.open(it.full, '_blank');
-    toast('浏览器不支持直接下载，已在新标签打开');
-  }
+  window.WPDownload(it.full, {
+    name: name,
+    onDone: () => toast('已开始下载 · ' + name, 'ok'),
+    onSkip: () => toast('这张图本次已下载过，已跳过', 'ok'),
+    onFail: () => {
+      window.open(it.full, '_blank');
+      toast('浏览器不支持直接下载，已在新标签打开');
+    }
+  });
 }
 
 async function checkAgent() {

@@ -1604,6 +1604,7 @@
   document.documentElement.setAttribute('data-theme', t);
 })();
 </script>
+<script src="/dl-dedupe.js?v=1"></script>
 </head>
 <body>
 
@@ -2481,23 +2482,15 @@ const $ = (id) => document.getElementById(id);
     });
   }
 
-  /* 下载原图：fetch→blob→a.download，失败则新标签打开。
-     首页卡片与探索区共用同一套，避免两处逻辑漂移。 */
-  async function downloadWallpaper(it) {
+  /* 下载原图：统一走 dl-dedupe.js 的去重下载器。
+     同一张图进行中连点忽略、本次会话已下载过则跳过，避免重复副本。
+     首页卡片与探索区共用同一套，失败兜底新标签打开。 */
+  function downloadWallpaper(it) {
     if (!it) return;
-    try {
-      const r = await fetch(it.full, { cache: 'force-cache' });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const blob = await r.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = it.name || ('wallpaper-' + Date.now() + '.jpg');
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 3000);
-    } catch (_) {
-      window.open(it.full, '_blank');
-    }
+    window.WPDownload(it.full, {
+      name: it.name || ('wallpaper-' + Date.now() + '.jpg'),
+      onFail: () => window.open(it.full, '_blank')
+    });
   }
   const dlBtn = $('tiltDl');
   if (dlBtn) dlBtn.addEventListener('click', async (e) => {

@@ -1108,6 +1108,7 @@ body.dark mark.api-hit { background: #7a6424; color: #fff4cc; }
 }
 
 </style>
+<script src="/dl-dedupe.js?v=1"></script>
 </head>
 <body>
 <!-- SIDEBAR -->
@@ -1618,22 +1619,11 @@ async function downloadWallpaper() {
   } catch (_) {
     name = 'wallpaper.jpg';
   }
-  try {
-    const res = await fetch(lastFullUrl, { cache: 'force-cache' });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const blob = await res.blob();
-    const objUrl = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = objUrl;
-    a.download = name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(objUrl), 2000);
-  } catch (e) {
-    // 兜底：直接新开标签页（可能被内联打开，用户仍可另存为）
-    window.open(lastFullUrl, '_blank');
-  }
+  // 统一走去重下载器：同一张图进行中连点忽略、本次会话已下载过则跳过
+  window.WPDownload(lastFullUrl, {
+    name: name,
+    onFail: () => window.open(lastFullUrl, '_blank')  // 兜底：新开标签页（可能被内联打开，用户仍可另存为）
+  });
 }
 
 function sanitizeName(s) {

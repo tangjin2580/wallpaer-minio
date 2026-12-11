@@ -864,6 +864,7 @@ if ($want_html) {
   .tt-input:focus-visible+.tt-svg{outline:2px solid var(--accent-2);outline-offset:6px;border-radius:999px;}
   @media(max-width:820px){.tt{width:40px;}}
 </style>
+<script src="/dl-dedupe.js?v=1"></script>
 </head>
 <body>
 <header>
@@ -970,10 +971,10 @@ function reroll(){
   location.href = u.toString();
 }
 function download(){
-  fetch(ORIGINAL, {cache:'force-cache'})
-    .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.blob(); })
-    .then(function(b){ const o=URL.createObjectURL(b); const a=document.createElement('a'); a.href=o; a.download=DLNAME; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){URL.revokeObjectURL(o);},2000); })
-    .catch(function(){ window.open(ORIGINAL,'_blank'); });
+  window.WPDownload(ORIGINAL, {
+    name: DLNAME,
+    onFail: function(){ window.open(ORIGINAL,'_blank'); }
+  });
 }
 document.getElementById('reroll').onclick = reroll;
 document.getElementById('openFull').onclick = function(){ window.open(ORIGINAL,'_blank'); };
