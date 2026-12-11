@@ -1037,6 +1037,99 @@ body.dark mark.api-hit { background: #7a6424; color: #fff4cc; }
   #content nav .api-badge { display: none; }
 }
 
+/* ============ Liquid Glass 胶囊导航（三页统一，自包含变量） ============ */
+:root {
+  --lg-glass-bg: rgba(255,255,255,.34);
+  --lg-glass-border: rgba(255,255,255,.7);
+  --lg-glass-shadow: rgba(70,50,100,.10);
+  --lg-highlight: rgba(255,255,255,.92);
+  --lg-caustic: rgba(255,255,255,.3);
+  --lg-reflect-start: rgba(255,255,255,.5);
+  --lg-reflect-end: rgba(255,255,255,0);
+  --lg-glare: rgba(255,255,255,.4);
+  --lg-pill-bg: rgba(253,249,240,.96);
+  --lg-pill-shadow: 0 4px 12px rgba(0,0,0,.05), 0 1px 2px rgba(0,0,0,.03), inset 0 0 0 1px rgba(255,255,255,.7);
+  --lg-ink: rgba(43,34,51,.55);
+  --lg-ink-active: rgba(43,34,51,.96);
+  --lg-blob-1: #cfe0f5; --lg-blob-2: #e4d6f0; --lg-blob-3: #f6e3c8;
+  --lg-blob-op: .28;
+}
+/* 深色：同时兼容主页 :root[data-theme] / 壁纸墙 html[data-theme] / API body.dark */
+:root[data-theme="dark"], html[data-theme="dark"], body.dark {
+  --lg-glass-bg: rgba(38,34,50,.5);
+  --lg-glass-border: rgba(255,255,255,.16);
+  --lg-glass-shadow: rgba(0,0,0,.8);
+  --lg-highlight: rgba(255,255,255,.22);
+  --lg-caustic: rgba(255,255,255,.06);
+  --lg-reflect-start: rgba(255,255,255,.16);
+  --lg-glare: rgba(255,255,255,.14);
+  --lg-pill-bg: rgba(92,84,116,.8);
+  --lg-pill-shadow: 0 4px 12px rgba(0,0,0,.5), 0 1px 2px rgba(0,0,0,.3), inset 0 1px 1px rgba(255,255,255,.18);
+  --lg-ink: rgba(236,229,218,.58);
+  --lg-ink-active: #fff;
+  --lg-blob-op: .38;
+}
+.lg-nav {
+  position: relative; display: flex; align-items: center; flex: none;
+  padding: 4px; border-radius: 99px;
+  background: var(--lg-glass-bg);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  box-shadow:
+    0 18px 40px -14px var(--lg-glass-shadow),
+    0 6px 16px -8px var(--lg-glass-shadow),
+    inset 0 1px 2px -1px var(--lg-highlight),
+    inset 0 -1px 2px -1px var(--lg-caustic),
+    inset 0 0 0 1px var(--lg-glass-border);
+  transition: box-shadow .5s ease, background .5s ease;
+  z-index: 1;
+}
+.lg-blobs { position:absolute; inset:0; border-radius:99px; overflow:hidden; z-index:0; pointer-events:none; }
+.lg-blob { position:absolute; width:80px; height:80px; border-radius:50%; filter:blur(26px); opacity:var(--lg-blob-op);
+  animation: lgfloat 18s infinite alternate ease-in-out; }
+.lg-blob.a { background:var(--lg-blob-1); top:-40px; left:-10px; }
+.lg-blob.b { background:var(--lg-blob-2); bottom:-50px; left:38%; animation-delay:-6s; }
+.lg-blob.c { background:var(--lg-blob-3); top:-40px; right:-10px; animation-delay:-12s; }
+@keyframes lgfloat { 0%{transform:translate(0,0) scale(1)} 50%{transform:translate(12px,8px) scale(1.15)} 100%{transform:translate(-8px,6px) scale(.95)} }
+.lg-nav::before {
+  content:''; position:absolute; top:1px; left:1px; right:1px; height:46%;
+  border-radius:99px 99px 22px 22px / 99px 99px 11px 11px;
+  background:linear-gradient(180deg,var(--lg-reflect-start),var(--lg-reflect-end));
+  pointer-events:none; z-index:5;
+}
+.lg-glare-box { position:absolute; inset:0; border-radius:99px; overflow:hidden; pointer-events:none; z-index:4; }
+.lg-glare { position:absolute; inset:0; opacity:0; transition:opacity .3s ease;
+  background:radial-gradient(circle 70px at var(--x,50%) var(--y,50%), var(--lg-glare) 0%, transparent 100%);
+  mix-blend-mode:overlay; }
+.lg-nav:hover .lg-glare { opacity:1; }
+.lg-items { position:relative; display:flex; align-items:center; gap:2px; z-index:3; }
+.lg-pill { position:absolute; top:0; left:0; height:100%; border-radius:99px;
+  background:var(--lg-pill-bg); box-shadow:var(--lg-pill-shadow);
+  transition:transform .5s cubic-bezier(.34,1.3,.64,1), width .5s cubic-bezier(.34,1.3,.64,1), background .5s ease, box-shadow .5s ease;
+  z-index:1; pointer-events:none; }
+.lg-btn { position:relative; display:flex; align-items:center; z-index:2;
+  height:36px; padding:0 14px; border:0; border-radius:99px; background:transparent;
+  font:inherit; font-size:.82rem; font-weight:500; color:var(--lg-ink);
+  text-decoration:none; white-space:nowrap; cursor:pointer; -webkit-tap-highlight-color:transparent;
+  transition:color .25s ease; }
+.lg-btn .lg-content { display:flex; align-items:center; gap:7px; pointer-events:none;
+  transition:transform .2s cubic-bezier(.32,.72,0,1); }
+.lg-btn .lg-content svg { width:16px; height:16px; }
+.lg-btn:active .lg-content { transform:scale(.9); }
+.lg-btn.on { color:var(--lg-ink-active); }
+.lg-btn:hover { text-decoration:none; color:var(--lg-ink-active); }
+.lg-nav svg { display:block; }
+@media (prefers-reduced-motion: reduce) {
+  .lg-blob { animation:none; }
+  .lg-pill { transition:transform .01s, width .01s; }
+}
+@media (max-width: 560px) {
+  .lg-nav { padding:3px; }
+  .lg-btn { height:32px; padding:0 10px; font-size:.76rem; }
+  .lg-items { gap:2px; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; max-width:56vw; }
+  .lg-items::-webkit-scrollbar { display: none; }
+}
+
 </style>
 </head>
 <body>
@@ -1063,7 +1156,22 @@ body.dark mark.api-hit { background: #7a6424; color: #fff4cc; }
 <section id="content">
 		<nav>
 			<i class='bx bx-menu bx-sm' id="menuBar" title="收起 / 展开侧栏"></i>
-			<a href="/" class="nav-link">← 返回首页</a>
+			<div class="lg-nav" id="lgNav">
+				<div class="lg-blobs"><i class="lg-blob a"></i><i class="lg-blob b"></i><i class="lg-blob c"></i></div>
+				<div class="lg-glare-box"><div class="lg-glare" id="lgGlare"></div></div>
+				<div class="lg-items" id="lgItems">
+					<div class="lg-pill" id="lgPill"></div>
+					<a class="lg-btn" href="./">
+						<span class="lg-content"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 12 3l9 6.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg><span>主页</span></span>
+					</a>
+					<a class="lg-btn" href="wall.php">
+						<span class="lg-content"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg><span>壁纸墙</span></span>
+					</a>
+					<a class="lg-btn active" href="api.html">
+						<span class="lg-content"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg><span>API 示例</span></span>
+					</a>
+				</div>
+			</div>
 			<form id="searchForm" autocomplete="off">
 				<div class="form-input">
 					<input type="search" id="searchInput" placeholder="筛选端点 / 参数…">
@@ -2021,6 +2129,50 @@ loadPreview();
   fetch('/random.php?mode=chevereto&action=albums', { cache: 'no-store' }).then(r => r.ok ? r.json() : Promise.reject()).then(d => {
     $('apiBadge').textContent = d.albums ? '● 服务在线' : '● 服务异常';
   }).catch(() => { $('apiBadge').textContent = '● 文档页'; });
+})();
+</script>
+<script>
+/* Apple Liquid Glass 胶囊导航：药丸跟随 / 光锥 / 键盘可用；三个入口外链跳转 */
+(function () {
+  var nav  = document.getElementById('lgNav');
+  if (!nav) return;
+  var items = document.getElementById('lgItems');
+  var pill  = document.getElementById('lgPill');
+  var glare = document.getElementById('lgGlare');
+  var btns  = [].slice.call(nav.querySelectorAll('.lg-btn'));
+  var base  = nav.querySelector('.lg-btn.active') || btns[0];
+  var current = base;
+  function place(btn, smooth) {
+    if (!btn) return;
+    if (!smooth) pill.style.transition = 'none';
+    pill.style.width = btn.offsetWidth + 'px';
+    pill.style.transform = 'translateX(' + btn.offsetLeft + 'px)';
+    if (!smooth) { void pill.offsetWidth; pill.style.transition = ''; }
+  }
+  function highlight(btn) {
+    btns.forEach(function (b) { b.classList.toggle('on', b === btn); });
+    current = btn;
+    place(btn, true);
+  }
+  btns.forEach(function (b) {
+    b.addEventListener('mouseenter', function () { highlight(b); });
+    b.addEventListener('focus', function () { highlight(b); });
+  });
+  nav.addEventListener('mouseleave', function () { highlight(base); });
+  items.addEventListener('focusout', function (e) {
+    if (!items.contains(e.relatedTarget)) highlight(base);
+  });
+  items.addEventListener('scroll', function () { place(current, false); }, { passive: true });
+  nav.addEventListener('mousemove', function (e) {
+    var r = nav.getBoundingClientRect();
+    glare.style.setProperty('--x', (e.clientX - r.left) + 'px');
+    glare.style.setProperty('--y', (e.clientY - r.top) + 'px');
+  });
+  function measure() { place(current, false); }
+  highlight(base);
+  requestAnimationFrame(measure);
+  window.addEventListener('load', measure);
+  window.addEventListener('resize', measure);
 })();
 </script>
 </body>
