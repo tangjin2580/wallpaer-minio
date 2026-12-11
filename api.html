@@ -1126,6 +1126,14 @@ body.dark mark.api-hit { background: #7a6424; color: #fff4cc; }
 <section id="content">
 		<nav>
 			<i class='bx bx-menu bx-sm' id="menuBar" title="收起 / 展开侧栏"></i>
+			<form id="searchForm" autocomplete="off">
+				<div class="form-input">
+					<input type="search" id="searchInput" placeholder="筛选端点 / 参数…">
+					<button type="submit" class="search-btn" title="筛选"><i class='bx bx-search'></i></button>
+				</div>
+			</form>
+			<span class="api-badge" id="apiBadge">● 服务在线</span>
+			<div style="flex:1"></div>
 			<div class="lg-nav" id="lgNav">
 				<div class="lg-blobs"><i class="lg-blob a"></i><i class="lg-blob b"></i><i class="lg-blob c"></i></div>
 				<div class="lg-glare-box"><div class="lg-glare" id="lgGlare"></div></div>
@@ -1142,13 +1150,6 @@ body.dark mark.api-hit { background: #7a6424; color: #fff4cc; }
 					</a>
 				</div>
 			</div>
-			<form id="searchForm" autocomplete="off">
-				<div class="form-input">
-					<input type="search" id="searchInput" placeholder="筛选端点 / 参数…">
-					<button type="submit" class="search-btn" title="筛选"><i class='bx bx-search'></i></button>
-				</div>
-			</form>
-			<span class="api-badge" id="apiBadge">● 服务在线</span>
 			<label class="tt" title="深色 / 浅色">
 				<input class="tt-input" type="checkbox" id="themeToggle" role="switch" aria-label="深色模式">
 				<svg class="tt-svg" viewBox="0 0 69.667 44" xmlns="http://www.w3.org/2000/svg">
@@ -1184,7 +1185,6 @@ body.dark mark.api-hit { background: #7a6424; color: #fff4cc; }
 				  </g>
 				</svg>
 			</label>
-			<a href="/" class="profile" title="回到首页"><span class="avatar">API</span></a>
 		</nav>
 	<main id="top">
 		<div class="head-title">
