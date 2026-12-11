@@ -90,11 +90,6 @@ header('Cache-Control: no-cache, must-revalidate');
     height: var(--head-h); flex: none; display: flex; align-items: center; gap: 10px;
     padding: 0 15px; border-bottom: 1px solid var(--line); overflow: hidden;
   }
-  .sb-logo {
-    width: 26px; height: 26px; flex: none; border-radius: 8px;
-    display: grid; place-items: center; color: #0b0a12; font-weight: 800; font-size: 13px;
-    background: linear-gradient(135deg, var(--acc), var(--acc-2));
-  }
   .sb-toggle {
     margin-left: auto; width: 26px; height: 26px; flex: none; border-radius: 7px;
     display: grid; place-items: center; color: var(--muted); font-size: 15px; transition: .18s;
@@ -148,7 +143,6 @@ header('Cache-Control: no-cache, must-revalidate');
   html[data-sb="collapsed"] .sb-cap .cap-chev,
   html[data-sb="collapsed"] .sb-search { display: none; }
   html[data-sb="collapsed"] .sb-head { padding: 0 19px; }
-  html[data-sb="collapsed"] .sb-logo { display: none; }
   html[data-sb="collapsed"] .sb-toggle { margin: 0; }
   html[data-sb="collapsed"] .sb-body { padding: 12px 10px; }
   html[data-sb="collapsed"] .sb-item { justify-content: center; padding: 0; }
@@ -328,7 +322,6 @@ header('Cache-Control: no-cache, must-revalidate');
     html[data-sb="collapsed"] .sb-item .n, html[data-sb="collapsed"] .sb-cap .cap-lbl,
     html[data-sb="collapsed"] .sb-cap .cap-chev, html[data-sb="collapsed"] .sb-search { display: revert; }
     html[data-sb="collapsed"] .sb-head { padding: 0 15px; }
-    html[data-sb="collapsed"] .sb-logo { display: grid; }
     html[data-sb="collapsed"] .sb-toggle { margin-left: auto; }
     html[data-sb="collapsed"] .sb-item { justify-content: flex-start; padding: 0 10px; }
     html[data-sb="collapsed"] .sb-cap { justify-content: flex-start; padding: 0 9px; height: auto; }
@@ -1070,7 +1063,6 @@ header('Cache-Control: no-cache, must-revalidate');
 <!-- 左侧可折叠侧边栏 -->
 <aside class="sb" id="gnav" aria-label="主导航">
   <div class="sb-head">
-    <span class="sb-logo" aria-hidden="true">W</span>
     <button class="sb-toggle" id="sbToggle" title="收起侧边栏" aria-label="切换侧边栏">
       <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
     </button>
