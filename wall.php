@@ -2,10 +2,11 @@
 /**
  * 壁纸墙 / 翻页浏览（wall.php）
  *
- * 三种浏览形态，同一份数据：
+ * 四种浏览形态，同一份数据：
  *   1) 壁纸墙  —— 瀑布流网格，无限滚动，点开灯箱看大图
  *   2) 翻页    —— 全屏单张，鼠标拖拽 / 滚轮 / 左右键翻页，像翻纸质样册
  *   3) 手风琴  —— 一排竖条，点击哪条哪条横向展开（Expanding flex cards）
+ *   4) 视差轮播 —— 3D 层叠卡片 + 背景视差 + 拖拽/自动播放（CodePen TheMOZZARELLA/QwyQGaG）
  *
  * 数据来自 random.php?action=list（服务端已按 seed 稳定打乱，
  * 因此翻页/加载更多不会重复也不会漏图）。
@@ -354,6 +355,131 @@ header('Cache-Control: no-cache, must-revalidate');
   #cardsView.on { display: block; animation: cardsIn .45s cubic-bezier(.2,.7,.3,1); }
   @keyframes cardsIn { from { opacity: 0; transform: translateY(12px); } }
 
+  /* ---------------- 视差轮播（Parallax Carousel，作用域 mza-） ----------------
+     From CodePen TheMOZZARELLA/QwyQGaG — 3D 层叠卡片 + 背景视差 + 鼠标倾斜。
+     配色映射到本站变量，仅保留纯展示层；数据由 wall.php 的 S.items 提供。 */
+  #carouselView { display: none; position: fixed; inset: 0; z-index: 20; background: var(--bg); }
+  #carouselView.on { display: block; animation: cardsIn .45s cubic-bezier(.2,.7,.3,1); }
+  :root {
+    --mzaC-fg: var(--txt);
+    --mzaC-accent: #9ef7d2;
+    --mzaC-accent2: var(--acc);
+    --mzaC-glass: rgba(255,255,255,.06);
+    --mzaC-slideW: min(880px, 90vw);
+    --mzaPagH: 64px;
+    --mzaCardH: clamp(340px, 62vh, 620px);
+    --mza-top: 125px;   /* 顶栏+筛选条占位，JS 按实际高度覆盖，避免遮住卡片标题 */
+  }
+  .mzaCarousel {
+    position: relative; height: 100vh; max-width: 100vw; margin: 0 auto;
+    padding: var(--mza-top) 18px 0; overflow: hidden; contain: layout paint; touch-action: none;
+  }
+  .mzaCarousel-viewport { position: relative; outline: none; overflow: hidden; height: 100%; }
+  .mzaCarousel-track {
+    position: relative;
+    height: calc(100% - var(--mzaPagH) - max(env(safe-area-inset-bottom), 12px) - 46px);
+    transform-style: preserve-3d; perspective: 1200px; overflow: hidden;
+  }
+  .mzaCarousel-slide {
+    position: absolute; top: calc(50% + 5px); left: 50%;
+    width: var(--mzaC-slideW); height: min(var(--mzaCardH), calc(100% - 50px));
+    transform-style: preserve-3d; display: grid; place-items: center;
+    border-radius: 22px; overflow: hidden; will-change: transform, filter;
+  }
+  .mzaCard {
+    position: relative; width: 100%; height: 100%; border-radius: inherit; overflow: hidden;
+    background: var(--mzaC-glass); box-shadow: 0 20px 50px rgba(0,0,0,.45);
+    backdrop-filter: saturate(120%) blur(4px); -webkit-backdrop-filter: saturate(120%) blur(4px);
+    transform: translateZ(0); cursor: grab;
+  }
+  .mzaCard:active { cursor: grabbing; }
+  .mzaCard::before {
+    content: ''; position: absolute; inset: -2%;
+    background-image: var(--mzaCard-bg); background-size: cover; background-position: center;
+    filter: contrast(1.02) saturate(1.08) brightness(.9);
+    transform: translateZ(-60px) scale(1.18) translate3d(var(--mzaParBgX,0px),var(--mzaParBgY,0px),0);
+    transition: transform 800ms cubic-bezier(.2,.7,0,1), filter 800ms cubic-bezier(.2,.7,0,1);
+  }
+  .mzaCard::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(0,0,0,.25), rgba(0,0,0,.5) 48%, rgba(0,0,0,.32));
+  }
+  .mzaCard-head { position: absolute; inset: 20px auto auto 20px; z-index: 2; }
+  .mzaCard-title {
+    margin: 0; font-weight: 800; letter-spacing: .2px;
+    font-size: clamp(20px, 3.1vw, 34px); text-shadow: 2px 2px 15px rgba(0,0,0,.6); line-height: 1.1;
+  }
+  .mzaCard-kicker {
+    margin: .5rem 0 0; color: var(--mzaC-accent);
+    font-size: clamp(12px, 1.7vw, 14px); font-weight: 600; text-shadow: 1px 1px 10px rgba(0,0,0,.6);
+  }
+  .mzaCard-meta {
+    position: absolute; inset: auto 20px 22px 20px; z-index: 2;
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+  .mzaCard-meta .mza-spacer { flex: 1; }
+  .mzaBtn {
+    appearance: none; border: 1px solid var(--mzaC-accent); border-radius: 14px;
+    padding: 13px 18px; font-weight: 700; color: #0b0e13;
+    background-image: linear-gradient(180deg,#9ef7d2,#7abea2,#517e6b);
+    box-shadow: 0 3px 15px rgba(130,160,255,.6); cursor: pointer;
+    transition: transform .2s ease, box-shadow .2s ease;
+  }
+  .mzaBtn.ghost { background: rgba(255,255,255,.14); color: var(--txt); border-color: var(--line-2); box-shadow: none; }
+  .mzaBtn:active { transform: translateY(1px); }
+  .mzaCarousel-controls { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; pointer-events: none; }
+  .mzaCarousel-prev, .mzaCarousel-next {
+    pointer-events: auto; width: 44px; height: 44px; border-radius: 50%; border: 0;
+    background: rgba(255,255,255,.08); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    color: var(--txt); font-size: 22px; display: grid; place-items: center; cursor: pointer;
+    transition: background .2s ease, transform .2s ease;
+  }
+  .mzaCarousel-prev { margin-left: 6px; }
+  .mzaCarousel-next { margin-right: 6px; }
+  .mzaCarousel-prev:hover, .mzaCarousel-next:hover { background: rgba(255,255,255,.16); }
+  .mzaCarousel-prev:active, .mzaCarousel-next:active { transform: scale(.98); }
+  .mzaCarousel-pagination {
+    position: absolute; left: 0; right: 0; bottom: max(58px, calc(env(safe-area-inset-bottom) + 46px));
+    display: flex; gap: 8px; justify-content: center; align-items: center;
+    pointer-events: auto; flex-wrap: wrap; max-width: 90vw; margin: 0 auto;
+  }
+  .mzaCarousel-dot {
+    width: 11px; height: 11px; border-radius: 999px; background: rgba(255,255,255,.25);
+    border: 0; cursor: pointer; transition: transform .2s ease, background .2s ease;
+  }
+  .mzaCarousel-dot[aria-selected="true"] {
+    background: linear-gradient(180deg,var(--mzaC-accent2),var(--mzaC-accent)); transform: scale(1.35);
+  }
+  .mzaCarousel-progress {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 3px;
+    background: rgba(255,255,255,.08); z-index: 2; overflow: hidden;
+  }
+  .mzaCarousel-progressBar {
+    display: block; height: 100%; width: 100%; transform-origin: left; transform: scaleX(0);
+    will-change: transform; background: linear-gradient(90deg,var(--mzaC-accent),var(--mzaC-accent2));
+  }
+  .mzaCarousel-slide[data-state="active"] .mzaCard::before { filter: contrast(1.06) saturate(1.12) brightness(1.02); }
+  .mzaCarousel-slide[data-state="active"] .mzaCard {
+    box-shadow: 0 30px 70px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.05) inset;
+  }
+  .mzaPar-1 { will-change: transform; transition: transform 500ms cubic-bezier(.2,.7,0,1); transform: translate3d(calc(var(--mzaParX,0px)*.35),calc(var(--mzaParY,0px)*.35),0); }
+  .mzaPar-2 { will-change: transform; transition: transform 500ms cubic-bezier(.2,.7,0,1); transform: translate3d(calc(var(--mzaParX,0px)*.25),calc(var(--mzaParY,0px)*.25),0); }
+  .mza-hud {
+    position: absolute; left: 0; right: 0; bottom: max(8px, env(safe-area-inset-bottom));
+    z-index: 21; display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;
+  }
+  .mza-hint { font-size: 12px; color: var(--muted); }
+  @media (max-width: 1000px) { :root { --mzaC-slideW: min(92vw,620px); } .mzaCard-head { inset:16px auto auto 16px; } }
+  @media (max-width: 768px) {
+    :root { --mzaC-slideW: min(94vw,560px); }
+    .mzaCard-head, .mzaCard-meta { max-width: 62%; }
+  }
+  @media (max-width: 560px) { :root { --mzaC-slideW: min(96vw,520px); } .mza-hint { display:none; } }
+  @media (max-height: 400px) { .mzaCard-kicker { display:none; } }
+  @media (prefers-reduced-motion: reduce) {
+    .mzaCard::before, .mzaPar-1, .mzaPar-2 { transition: none; }
+  }
+
   .cards-wrap {
     max-width: 1180px; margin: 0 auto;
     min-height: calc(100vh - 118px);
@@ -618,6 +744,7 @@ header('Cache-Control: no-cache, must-revalidate');
     <button role="tab" data-mode="wall" aria-selected="true">🖼<span class="mlbl">&nbsp;壁纸墙</span></button>
     <button role="tab" data-mode="flip" aria-selected="false">📖<span class="mlbl">&nbsp;翻页</span></button>
     <button role="tab" data-mode="cards" aria-selected="false">🎴<span class="mlbl">&nbsp;手风琴</span></button>
+    <button role="tab" data-mode="carousel" aria-selected="false">🎞<span class="mlbl">&nbsp;视差轮播</span></button>
   </div>
 
   <a class="back" href="./" title="返回 API 首页">←<span>&nbsp;API 首页</span></a>
@@ -677,6 +804,26 @@ header('Cache-Control: no-cache, must-revalidate');
       <span class="tip">点击竖条展开 · 双击看全屏 · ← → 切换</span>
       <button class="pill" id="cardsShuffle">🔀 换一批</button>
     </div>
+  </div>
+</section>
+
+<!-- 视差轮播 -->
+<section id="carouselView" aria-label="视差轮播浏览" aria-roledescription="carousel">
+  <div class="mzaCarousel" id="mzaCarousel">
+    <div class="mzaCarousel-viewport" tabindex="0">
+      <div class="mzaCarousel-track" id="mzaTrack"></div>
+    </div>
+    <div class="mzaCarousel-controls">
+      <button class="mzaCarousel-prev" id="mzaPrev" aria-label="上一张" type="button">‹</button>
+      <button class="mzaCarousel-next" id="mzaNext" aria-label="下一张" type="button">›</button>
+    </div>
+    <div class="mzaCarousel-pagination" id="mzaDots" role="tablist" aria-label="选择壁纸"></div>
+    <div class="mzaCarousel-progress" aria-hidden="true"><span class="mzaCarousel-progressBar" id="mzaProg"></span></div>
+  </div>
+  <div class="mza-hud">
+    <span class="mza-hint">拖拽 / ← → 切换 · 悬停暂停</span>
+    <button class="pill" id="mzaSet">🖥 <span class="lbl">设为壁纸</span></button>
+    <button class="pill primary" id="mzaDl">⬇ <span class="lbl">下载原图</span></button>
   </div>
 </section>
 
@@ -920,6 +1067,7 @@ async function reload(keepScroll) {
 
   await loadMore(gen);
   if (S.mode === 'cards' && gen === S.generations) renderCards();
+  if (S.mode === 'carousel' && gen === S.generations) Mza.rebuild();
 }
 
 // ============================================================
@@ -1604,6 +1752,7 @@ window.addEventListener('keydown', (e) => {
     }
     if (e.key === 'Escape') switchMode('wall');
   }
+  if (S.mode === 'carousel' && e.key === 'Escape') switchMode('wall');
 });
 
 // ---- 自动播放 ----
@@ -1767,6 +1916,251 @@ $('cardsShuffle').addEventListener('click', async () => {
 });
 
 // ============================================================
+// 视差轮播（Parallax Carousel，作用域 Mza）
+// 源码来自 CodePen TheMOZZARELLA/QwyQGaG；数据改喂本站 S.items，
+// 卡片按钮接 setWallpaper / downloadItem。控制器暴露到 window.Mza。
+// ============================================================
+const Mza = (function () {
+  const root = $('mzaCarousel');
+  const viewport = root.querySelector('.mzaCarousel-viewport');
+  const track = $('mzaTrack');
+  const dotsBox = $('mzaDots');
+  const prog = $('mzaProg');
+  const isFF = typeof InstallTrigger !== 'undefined';
+
+  const O = {
+    gap: 28, peek: 0.15, rotateY: 34, zDepth: 150,
+    scaleDrop: 0.09, blurMax: 2, activeLeftBias: 0.12,
+    interval: 4800, transitionMs: 900
+  };
+  const bp = [
+    { mq: '(max-width:1200px)', gap:24, peek:.12, rotateY:28, zDepth:120, scaleDrop:.08, activeLeftBias:.1 },
+    { mq: '(max-width:1000px)', gap:18, peek:.09, rotateY:22, zDepth:90,  scaleDrop:.07, activeLeftBias:.09 },
+    { mq: '(max-width:768px)',  gap:14, peek:.06, rotateY:16, zDepth:70,  scaleDrop:.06, activeLeftBias:.08 },
+    { mq: '(max-width:560px)',  gap:12, peek:.05, rotateY:12, zDepth:60,  scaleDrop:.05, activeLeftBias:.07 }
+  ];
+  if (isFF) { O.rotateY = 10; O.zDepth = 0; O.blurMax = 0; }
+
+  const st = {
+    items: [], n: 0, index: 0, pos: 0, slideW: 0, running: false,
+    dragging: false, pointerId: null, x0: 0, v: 0, t0: 0, animating: false,
+    hovering: false, startTime: 0, pausedAt: 0, rafId: 0, dots: []
+  };
+  const mod = (i, n) => ((i % n) + n) % n;
+  const ease = x => 1 - Math.pow(1 - x, 4);
+  const nearest = (from, target) => {
+    let d = target - Math.round(from);
+    if (d > st.n / 2) d -= st.n;
+    if (d < -st.n / 2) d += st.n;
+    return Math.round(from) + d;
+  };
+
+  function measure() {
+    // 顶栏+筛选条是 sticky/fixed，会盖住卡片；把它们的实际底部作为轮播区顶部占位
+    const filters = document.querySelector('.filters');
+    const top = filters ? Math.ceil(filters.getBoundingClientRect().bottom) : 0;
+    if (top && root.style.getPropertyValue('--mza-top') !== top + 'px') {
+      root.style.setProperty('--mza-top', top + 'px');
+    }
+    const vr = viewport.getBoundingClientRect();
+    st.slideW = Math.min(880, vr.width * (1 - O.peek * 2));
+  }
+
+  function build() {
+    st.items = S.items.slice(0, 24);           // 轮播只取前一批，避免 3D 层叠太多卡片
+    st.n = st.items.length;
+    track.innerHTML = '';
+    dotsBox.innerHTML = '';
+    st.dots = [];
+    if (!st.n) return;
+    st.items.forEach((it, i) => {
+      const slide = document.createElement('article');
+      slide.className = 'mzaCarousel-slide';
+      slide.setAttribute('role', 'group');
+      slide.setAttribute('aria-roledescription', 'slide');
+      slide.setAttribute('aria-label', `${i + 1} / ${st.n}`);
+      const card = document.createElement('div');
+      card.className = 'mzaCard';
+      card.style.setProperty('--mzaCard-bg', `url("${it.md}")`);
+      card.innerHTML =
+        '<header class="mzaCard-head mzaPar-1"><h2 class="mzaCard-title">壁纸 ' +
+        (i + 1) + '</h2><p class="mzaCard-kicker">' +
+        (it.w && it.h ? it.w + ' × ' + it.h : '随机壁纸') + '</p></header>' +
+        '<div class="mzaCard-meta mzaPar-2"><span class="mza-spacer"></span>' +
+        '<button class="mzaBtn" data-act="set">设为壁纸</button>' +
+        '<button class="mzaBtn ghost" data-act="dl">下载</button></div>';
+      card.querySelector('[data-act="set"]').addEventListener('click', () => setWallpaper(it));
+      card.querySelector('[data-act="dl"]').addEventListener('click', () => downloadItem(it));
+      slide.appendChild(card);
+      track.appendChild(slide);
+
+      const dot = document.createElement('button');
+      dot.type = 'button';
+      dot.className = 'mzaCarousel-dot';
+      dot.setAttribute('role', 'tab');
+      dot.setAttribute('aria-label', `第 ${i + 1} 张`);
+      dot.addEventListener('click', () => goTo(i));
+      dotsBox.appendChild(dot);
+      st.dots.push(dot);
+    });
+    measure();
+    st.index = 0; st.pos = 0;
+    render(true);
+  }
+
+  function render(markActive) {
+    if (!st.n) return;
+    const span = st.slideW + O.gap;
+    const tiltX = parseFloat(root.style.getPropertyValue('--mzaTiltX') || 0);
+    const tiltY = parseFloat(root.style.getPropertyValue('--mzaTiltY') || 0);
+    const slides = track.children;
+    for (let i = 0; i < st.n; i++) {
+      let d = i - st.pos;
+      if (d > st.n / 2) d -= st.n;
+      if (d < -st.n / 2) d += st.n;
+      const weight = Math.max(0, 1 - Math.abs(d) * 2);
+      const bias = -st.slideW * O.activeLeftBias * weight;
+      const tx = d * span + bias;
+      const depth = -Math.abs(d) * O.zDepth;
+      const rot = -d * O.rotateY;
+      const scale = 1 - Math.min(Math.abs(d) * O.scaleDrop, 0.42);
+      const blur = Math.min(Math.abs(d) * O.blurMax, O.blurMax);
+      const s = slides[i];
+      if (isFF) {
+        s.style.transform = `translate(${tx}px,-50%) scale(${scale})`;
+        s.style.filter = 'none';
+      } else {
+        s.style.transform = `translate3d(${tx}px,-50%,${depth}px) rotateY(${rot}deg) scale(${scale})`;
+        s.style.filter = `blur(${blur}px)`;
+      }
+      s.style.zIndex = Math.round(1000 - Math.abs(d) * 10);
+      if (markActive) s.dataset.state = st.index === i ? 'active' : 'rest';
+      const card = s.firstElementChild;
+      const pb = Math.max(-1, Math.min(1, -d));
+      card.style.setProperty('--mzaParX', (pb * 48 + tiltY * 2).toFixed(2) + 'px');
+      card.style.setProperty('--mzaParY', (tiltX * -1.5).toFixed(2) + 'px');
+      card.style.setProperty('--mzaParBgX', (pb * -64 + tiltY * -2.4).toFixed(2) + 'px');
+      card.style.setProperty('--mzaParBgY', (tiltX * -0.52).toFixed(2) + 'px');
+    }
+    const active = mod(Math.round(st.pos), st.n);
+    st.dots.forEach((d, i) => d.setAttribute('aria-selected', i === active ? 'true' : 'false'));
+  }
+
+  function afterSnap(i) {
+    st.index = mod(Math.round(st.pos), st.n);
+    st.pos = st.index;
+    st.animating = false;
+    render(true);
+    st.startTime = performance.now();
+    st.pausedAt = 0;
+    prog.style.transform = 'scaleX(0)';
+  }
+  function goTo(i) {
+    if (!st.n || st.animating) return;
+    const start = st.pos || st.index;
+    const end = nearest(start, i);
+    const t0 = performance.now();
+    st.animating = true;
+    const step = now => {
+      const t = Math.min(1, (now - t0) / O.transitionMs);
+      st.pos = start + (end - start) * ease(t);
+      render();
+      if (t < 1 && st.running) requestAnimationFrame(step);
+      else afterSnap(i);
+    };
+    requestAnimationFrame(step);
+  }
+  const next = () => st.n && goTo(mod(st.index + 1, st.n));
+  const prev = () => st.n && goTo(mod(st.index - 1, st.n));
+
+  function loop(t) {
+    if (st.running && !st.dragging && !st.hovering && !st.animating && st.n) {
+      const elapsed = t - st.startTime;
+      prog.style.transform = `scaleX(${Math.min(1, elapsed / O.interval)})`;
+      if (elapsed >= O.interval) next();
+    }
+    st.rafId = requestAnimationFrame(loop);
+  }
+
+  // 事件（只绑一次）
+  $('mzaPrev').addEventListener('click', prev);
+  $('mzaNext').addEventListener('click', next);
+  viewport.addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft') { prev(); e.preventDefault(); }
+    if (e.key === 'ArrowRight') { next(); e.preventDefault(); }
+  });
+  viewport.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    st.dragging = true; st.pointerId = e.pointerId;
+    viewport.setPointerCapture(e.pointerId);
+    st.x0 = e.clientX; st.t0 = performance.now(); st.v = 0;
+    if (st.running) st.pausedAt = performance.now();
+  });
+  viewport.addEventListener('pointermove', e => {
+    if (st.dragging && e.pointerId === st.pointerId) {
+      const dx = e.clientX - st.x0;
+      const dt = Math.max(16, performance.now() - st.t0);
+      st.v = dx / dt;
+      st.pos = mod(st.index - dx / (st.slideW + O.gap), st.n);
+      render();
+    } else {
+      const r = viewport.getBoundingClientRect();
+      root.style.setProperty('--mzaTiltX', (((e.clientY - r.top) / r.height - .5) * -6).toFixed(3));
+      root.style.setProperty('--mzaTiltY', (((e.clientX - r.left) / r.width - .5) * 6).toFixed(3));
+    }
+  });
+  const dragEnd = e => {
+    if (!st.dragging || (e && e.pointerId !== st.pointerId)) return;
+    st.dragging = false;
+    try { if (st.pointerId != null) viewport.releasePointerCapture(st.pointerId); } catch (_) {}
+    st.pointerId = null;
+    if (st.pausedAt) { st.startTime += performance.now() - st.pausedAt; st.pausedAt = 0; }
+    const target = Math.round(st.pos - Math.sign(st.v) * (Math.abs(st.v) > .18 ? .5 : 0));
+    goTo(mod(target, st.n));
+  };
+  viewport.addEventListener('pointerup', dragEnd);
+  viewport.addEventListener('pointercancel', dragEnd);
+  root.addEventListener('mouseenter', () => { st.hovering = true; if (st.running) st.pausedAt = performance.now(); });
+  root.addEventListener('mouseleave', () => {
+    if (st.pausedAt) { st.startTime += performance.now() - st.pausedAt; st.pausedAt = 0; }
+    st.hovering = false;
+    root.style.setProperty('--mzaTiltX', '0');
+    root.style.setProperty('--mzaTiltY', '0');
+  });
+  bp.forEach(b => {
+    const mq = window.matchMedia(b.mq);
+    const apply = () => { Object.keys(b).forEach(k => { if (k !== 'mq') O[k] = b[k]; }); measure(); render(); };
+    if (mq.addEventListener) mq.addEventListener('change', apply); else if (mq.addListener) mq.addListener(apply);
+    if (mq.matches) apply();
+  });
+  if (window.ResizeObserver) new ResizeObserver(() => { measure(); render(); }).observe(viewport);
+  $('mzaSet').addEventListener('click', () => { const it = st.items[st.index]; if (it) setWallpaper(it); });
+  $('mzaDl').addEventListener('click', () => { const it = st.items[st.index]; if (it) downloadItem(it); });
+
+  return {
+    // 进入模式：数据就绪则构建并启动
+    start() {
+      if (!st.n) build();
+      measure(); render(true);
+      st.running = true;
+      st.startTime = performance.now();
+      cancelAnimationFrame(st.rafId);
+      st.rafId = requestAnimationFrame(loop);
+    },
+    // 离开模式：停掉动画循环，避免后台空转
+    stop() {
+      st.running = false;
+      cancelAnimationFrame(st.rafId);
+    },
+    // 数据刷新（换一批 / 筛选）后重建
+    rebuild() { build(); },
+    hasData() { return st.n > 0; }
+  };
+})();
+window.Mza = Mza;
+
+// ============================================================
 // 模式切换
 // ============================================================
 function moveSlider() {
@@ -1787,12 +2181,22 @@ function switchMode(mode, silent) {
   $('wallView').style.display = mode === 'wall' ? '' : 'none';
   $('flipView').classList.toggle('on', mode === 'flip');
   $('cardsView').classList.toggle('on', mode === 'cards');
-  document.body.style.overflow = mode === 'flip' ? 'hidden' : '';
+  $('carouselView').classList.toggle('on', mode === 'carousel');
+  document.body.style.overflow = (mode === 'flip' || mode === 'carousel') ? 'hidden' : '';
   $('flipHint').style.opacity = mode === 'flip' ? 1 : 0;
 
   if (mode === 'cards') {
+    Mza.stop();
     renderCards();
+  } else if (mode === 'carousel') {
+    stopAuto();
+    if (!Mza.hasData() && !S.items.length) {
+      loadMore(S.generations).then(() => Mza.start());
+    } else {
+      Mza.start();
+    }
   } else if (mode === 'flip') {
+    Mza.stop();
     syncStageBox();
     if (!S.items.length) {
       loadMore(S.generations).then(() => { flipRefresh(); });
@@ -1802,6 +2206,7 @@ function switchMode(mode, silent) {
     }
     setTimeout(() => { $('flipHint').style.opacity = 0; }, 3200);
   } else {
+    Mza.stop();
     stopAuto();
   }
 
@@ -1878,7 +2283,7 @@ function syncURL() {
   }
 
   const hash = location.hash.replace('#', '');
-  const startMode = ['flip', 'cards', 'wall'].includes(hash) ? hash : 'wall';
+  const startMode = ['flip', 'cards', 'carousel', 'wall'].includes(hash) ? hash : 'wall';
   switchMode(startMode, true);
   requestAnimationFrame(moveSlider);
   window.addEventListener('load', moveSlider);
