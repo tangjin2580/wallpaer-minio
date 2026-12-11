@@ -86,15 +86,15 @@ header('Cache-Control: no-cache, must-revalidate');
   .modes { position: relative; display: flex; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255,255,255,.03); }
   .modes .slider {
     position: absolute; top: 3px; left: 3px; height: calc(100% - 6px);
-    border-radius: 999px; background: linear-gradient(135deg, rgba(122,162,255,.9), rgba(192,132,252,.9));
+    border-radius: 999px; background: rgba(255,255,255,.15);
+    border: 1px solid var(--line-2);
     transition: transform .32s cubic-bezier(.4,0,.2,1), width .32s cubic-bezier(.4,0,.2,1);
-    box-shadow: 0 4px 16px rgba(122,162,255,.35);
   }
   .modes button {
     position: relative; z-index: 1; padding: 7px 16px; font-size: 13.5px; font-weight: 600;
     color: var(--muted); border-radius: 999px; transition: color .25s; white-space: nowrap;
   }
-  .modes button[aria-selected="true"] { color: #0a0c10; }
+  .modes button[aria-selected="true"] { color: var(--txt); }
   .back { font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; transition: .2s; }
   .back:hover { color: var(--txt); border-color: var(--line-2); background: rgba(255,255,255,.05); }
 
@@ -280,7 +280,7 @@ header('Cache-Control: no-cache, must-revalidate');
     color: rgba(255,255,255,.85); backdrop-filter: blur(10px);
     transition: .2s; opacity: .55;
   }
-  .navbtn:hover { opacity: 1; background: rgba(122,162,255,.85); color: #0a0c10; border-color: transparent; }
+  .navbtn:hover { opacity: 1; background: var(--txt); color: var(--bg); border-color: var(--txt); }
   .navbtn.prev { left: clamp(10px, 2.4vw, 34px); }
   .navbtn.next { right: clamp(10px, 2.4vw, 34px); }
 
@@ -301,11 +301,11 @@ header('Cache-Control: no-cache, must-revalidate');
     background: rgba(255,255,255,.05); transition: .18s; white-space: nowrap;
   }
   .pill:hover { background: rgba(255,255,255,.12); }
-  .pill.primary { background: linear-gradient(135deg, var(--acc), var(--acc-2)); color: #0a0c10; border-color: transparent; font-weight: 700; }
-  .pill.primary:hover { filter: brightness(1.07); }
+  .pill.primary { background: var(--txt); color: var(--bg); border-color: var(--txt); font-weight: 700; }
+  .pill.primary:hover { background: transparent; color: var(--txt); }
   .pill[disabled] { opacity: .4; cursor: not-allowed; }
   .progress { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: rgba(255,255,255,.07); z-index: 13; }
-  .progress i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--acc), var(--acc-2)); transition: width .35s ease; }
+  .progress i { display: block; height: 100%; width: 0; background: var(--txt); transition: width .35s ease; }
   .flip-hint {
     position: absolute; left: 50%; top: 118px; transform: translateX(-50%); z-index: 12;
     font-size: 12.5px; color: rgba(255,255,255,.6); background: rgba(10,12,16,.5);
@@ -330,7 +330,7 @@ header('Cache-Control: no-cache, must-revalidate');
   .lb-info { font-size: 13px; color: var(--muted); }
   .lb-info b { color: var(--txt); font-weight: 600; }
   .lb-nav { position: absolute; top: 50%; transform: translateY(-50%); z-index: 3; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: rgba(16,19,25,.6); border: 1px solid var(--line-2); font-size: 20px; }
-  .lb-nav:hover { background: rgba(122,162,255,.85); color: #0a0c10; }
+  .lb-nav:hover { background: var(--txt); color: var(--bg); }
   .lb-nav.prev { left: 12px; }
   .lb-nav.next { right: 12px; }
 
@@ -419,13 +419,14 @@ header('Cache-Control: no-cache, must-revalidate');
   }
   .mzaCard-meta .mza-spacer { flex: 1; }
   .mzaBtn {
-    appearance: none; border: 1px solid var(--mzaC-accent); border-radius: 14px;
-    padding: 13px 18px; font-weight: 700; color: #0b0e13;
-    background-image: linear-gradient(180deg,#9ef7d2,#7abea2,#517e6b);
-    box-shadow: 0 3px 15px rgba(130,160,255,.6); cursor: pointer;
-    transition: transform .2s ease, box-shadow .2s ease;
+    appearance: none; border: 1px solid var(--txt); border-radius: 999px;
+    padding: 12px 20px; font-weight: 700; color: var(--bg);
+    background: var(--txt); cursor: pointer;
+    transition: transform .2s ease, background .2s ease, color .2s ease;
   }
-  .mzaBtn.ghost { background: rgba(255,255,255,.14); color: var(--txt); border-color: var(--line-2); box-shadow: none; }
+  .mzaBtn:hover { background: transparent; color: var(--txt); }
+  .mzaBtn.ghost { background: transparent; color: var(--txt); border-color: var(--line-2); }
+  .mzaBtn.ghost:hover { background: rgba(255,255,255,.14); }
   .mzaBtn:active { transform: translateY(1px); }
   .mzaCarousel-controls { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; pointer-events: none; }
   .mzaCarousel-prev, .mzaCarousel-next {
@@ -448,7 +449,7 @@ header('Cache-Control: no-cache, must-revalidate');
     border: 0; cursor: pointer; transition: transform .2s ease, background .2s ease;
   }
   .mzaCarousel-dot[aria-selected="true"] {
-    background: linear-gradient(180deg,var(--mzaC-accent2),var(--mzaC-accent)); transform: scale(1.35);
+    background: var(--txt); transform: scale(1.35);
   }
   .mzaCarousel-progress {
     position: absolute; left: 0; right: 0; bottom: 0; height: 3px;
@@ -456,7 +457,7 @@ header('Cache-Control: no-cache, must-revalidate');
   }
   .mzaCarousel-progressBar {
     display: block; height: 100%; width: 100%; transform-origin: left; transform: scaleX(0);
-    will-change: transform; background: linear-gradient(90deg,var(--mzaC-accent),var(--mzaC-accent2));
+    will-change: transform; background: var(--txt);
   }
   .mzaCarousel-slide[data-state="active"] .mzaCard::before { filter: contrast(1.06) saturate(1.12) brightness(1.02); }
   .mzaCarousel-slide[data-state="active"] .mzaCard {
@@ -567,10 +568,9 @@ header('Cache-Control: no-cache, must-revalidate');
   .card .acts .pill { padding: 7px 13px; font-size: 12.5px; backdrop-filter: blur(6px); background: rgba(10,12,16,.55); }
   .card .acts .pill:hover { background: rgba(255,255,255,.2); }
   .card .acts .pill.primary {
-    background: linear-gradient(135deg, var(--acc), var(--acc-2));
-    color: #0a0c10; font-weight: 700; border-color: transparent;
+    background: var(--txt); color: var(--bg); font-weight: 700; border-color: var(--txt);
   }
-  .card .acts .pill.primary:hover { filter: brightness(1.08); }
+  .card .acts .pill.primary:hover { background: transparent; color: var(--txt); }
 
   .cards-bar {
     display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
