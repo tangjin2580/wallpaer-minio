@@ -2092,10 +2092,9 @@ const Mza = (function () {
       const card = document.createElement('div');
       card.className = 'mzaCard';
       card.style.setProperty('--mzaCard-bg', `url("${it.md}")`);
-      // 标题用真实文件名（去扩展名），不再是「壁纸 1 / 壁纸 2」序号；分类+分辨率作副标题
-      const baseName = (it.name ? String(it.name).replace(/\.[a-z0-9]+$/i, '') : '') || albumOf(it) || '精选壁纸';
-      const albumTxt = albumOf(it);
-      const kicker = [albumTxt, (it.w && it.h ? it.w + ' × ' + it.h : '')].filter(Boolean).join(' · ') || '随机壁纸';
+      // 标题用可读的分类名，不用「壁纸 N」序号，也不展示 hash 文件名（影响观感）
+      const baseName = albumOf(it) || '精选壁纸';
+      const kicker = (it.w && it.h ? it.w + ' × ' + it.h : '') || '随机壁纸';
       card.innerHTML =
         '<header class="mzaCard-head mzaPar-1"><h2 class="mzaCard-title">' + escapeHtml(baseName) +
         '</h2><p class="mzaCard-kicker">' + escapeHtml(kicker) + '</p></header>' +
