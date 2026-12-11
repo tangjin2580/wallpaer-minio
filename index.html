@@ -66,6 +66,21 @@
     --ff-skin: yellow;
     --logo-grad: linear-gradient(102deg, #8f2f1c, #4a2a90 52%, #0f5478);
 
+    /* ---- 壁纸派生色：由当前壁纸主色提取后写入（RGB 分量，方便按透明度组合）。
+           默认值是暖纸色，取色失败时优雅退回，不会出现灰紫脏底。 ---- */
+    --wall-main: 246 239 228;   /* 主色：环境渐变基底 */
+    --wall-sub: 233 224 238;    /* 辅助色：局部光晕 */
+    --wall-lit: 253 249 240;    /* 亮部色：高光与文字保护 */
+    --photo-o: .42;             /* 壁纸模糊层不透明度（压低粉紫光斑） */
+
+    /* ---- 字体体系：中文标题衬线、正文无衬线、英文眉题优雅衬线 ---- */
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+    --font-serif: "Songti SC", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", "Times New Roman", serif;
+    --fs-eyebrow: .72rem;
+    --fs-display: clamp(2.7rem, 5.4vw, 4.9rem);
+    --fs-body: 1rem;
+    --fs-meta: .8rem;
+
     color-scheme: light;
     padding-top: env(safe-area-inset-top, 0px);
     padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -129,6 +144,10 @@
     --nav-fade-1: rgba(26,22,34,.97);
     --nav-fade-2: rgba(26,22,34,0);
     --hint-blend: screen;
+    --wall-main: 38 32 48;
+    --wall-sub: 48 40 60;
+    --wall-lit: 58 50 70;
+    --photo-o: .38;
     color-scheme: dark;
   }
 
@@ -154,27 +173,56 @@
   .bgstack {
     position: fixed; inset: 0; z-index: 0; overflow: hidden;
     pointer-events: none; opacity: 0; transition: opacity .55s ease;
+    background: var(--bg);
   }
   .bgstack.on { opacity: 1; }
-  /* 视差层要留出余量：既给平移（±16px），也要盖住模糊后发虚的边缘。
-     blur 上限 48px，三倍半径约 144px，160px 够用。 */
-  .bgstack .bgmove { position: absolute; inset: -160px; will-change: transform; }
+
+  /* ===== 四层背景：从底到顶依次为 环境渐变 → 局部光晕 → 壁纸 → 文字保护 =====
+     所有颜色都来自当前壁纸的提取结果（--wall-*），并统一压到低饱和、高明度，
+     因此即使抽到灰紫、暗调壁纸，也不会把整屏染脏。 */
+
+  /* 第一层：整体环境渐变。暖白为底，主色只在边角淡淡渗入，边界极大无接缝。 */
+  .bgstack::before {
+    content: ''; position: absolute; inset: 0;
+    background:
+      radial-gradient(140% 120% at 12% 8%,  rgb(var(--wall-main) / .55), transparent 62%),
+      radial-gradient(120% 110% at 92% 88%, rgb(var(--wall-sub) / .42),  transparent 60%),
+      linear-gradient(165deg, rgb(var(--wall-lit) / .9), var(--bg) 70%);
+  }
+
+  /* 第二层：局部柔和光晕。两枚小光斑，用辅助色与亮部色，径向渐变自然收边，
+     面积控制在视口一角，绝不大面积铺满。 */
+  .bg-glow {
+    position: absolute; inset: 0;
+    /* 径向渐变自身已经柔和收边，不再叠加 filter:blur —— 大面积滤镜会反复触发重绘 */
+    background:
+      radial-gradient(38% 42% at 78% 18%, rgb(var(--wall-sub) / .38), transparent 72%),
+      radial-gradient(34% 38% at 14% 82%, rgb(var(--wall-lit) / .42), transparent 74%);
+  }
+
+  /* 第三层：壁纸模糊。视差层留出余量盖住模糊发虚的边缘；
+     整体不透明度由 --photo-o 压低（默认 .42），壁纸只提供「画意」，不抢主体。
+     切换壁纸时靠 opacity 过渡自然淡入淡出。 */
+  .bgstack .bgmove {
+    position: absolute; inset: -160px; will-change: transform;
+    opacity: var(--photo-o); transition: opacity .6s ease;
+  }
   .bgstack .bgly {
     position: absolute; inset: 0; width: 100%; height: 100%;
     object-fit: cover; opacity: 0;
-    /* 四个参数都由「背景外观」面板驱动，默认值写在 var() 兜底里。
-       saturate / sepia 是为了把随机抽到的灰调、暗调壁纸拉回暖纸色域。 */
-    filter: blur(var(--bg-blur, 30px)) saturate(var(--bg-sat, 126%))
-            brightness(var(--bg-lum, 1.05)) sepia(var(--bg-paper, .08));
-    will-change: opacity;
+    filter: blur(var(--bg-blur, 30px)) saturate(var(--bg-sat, 112%))
+            brightness(var(--bg-lum, 1.08)) sepia(var(--bg-paper, .06));
+    transition: opacity .9s ease; will-change: opacity;
   }
-  /* 白纱：模糊后的壁纸深浅不定，没有这层深色标题会飘在暗部上读不出来。
-     渐变本身写满不透明，整体强度交给 opacity —— 这样调强度不用重算渐变。 */
+
+  /* 第四层：文字保护遮罩。只在文案纵深方向铺一层柔和的暖白，保证标题可读，
+     中心留白让壁纸透出来，边缘渐隐不出现硬色块。 */
   .bgstack::after {
     content: ''; position: absolute; inset: 0; pointer-events: none;
-    background: radial-gradient(120% 100% at 50% 38%,
-      var(--veil-1) 0%, var(--veil-2) 58%, var(--veil-3) 100%);
-    opacity: var(--scrim, .64);
+    background:
+      linear-gradient(90deg, rgb(var(--wall-lit) / .82) 0%, rgb(var(--wall-lit) / .34) 34%, transparent 56%),
+      radial-gradient(120% 96% at 50% 42%, transparent 30%, rgb(var(--wall-lit) / .28) 100%);
+    opacity: calc(var(--scrim, .64) * .9);
   }
   body.no-gl { background: var(--nogl); }
   body.no-gl .bgstack { display: none; }
@@ -182,55 +230,105 @@
   /* ================= 叙事段落 ================= */
   section.hero-sec {
     position: relative; min-height: 112vh; display: flex; align-items: center;
-    padding: 0 7vw; overflow: hidden; z-index: 1; pointer-events: none;
+    padding: 96px 7vw 0; overflow: hidden; z-index: 1; pointer-events: none;
   }
   /* 文案压在花瓣之上：花是背景装饰，不能被它盖住正文（窄屏尤其明显） */
   .copy { max-width: 34rem; will-change: transform, opacity; position: relative; z-index: 2; }
   section.hero-sec.r { justify-content: flex-end; text-align: right; }
-  h1, h2 { font-family: var(--serif); font-weight: 400; line-height: .94; letter-spacing: -.02em; }
-  /* 中文标题按「字数」定量：全角字宽≈1em，.copy 上限 544px，最长 6 字须 < 544 */
-  h1 { font-size: clamp(2.8rem, 7vw, 6.2rem); }
-  h2 { font-size: clamp(2.5rem, 6vw, 5.4rem); }
-  /* 这屏是「1080p、2k、4k」这种混合全半角的长串，按 6vw 会挤成三行 */
-  #s2 h2 { font-size: clamp(2.3rem, 5.3vw, 4.7rem); }
-  h1 i, h2 i { font-style: italic; }
+  /* 中文标题用宋体衬线，行高与字距按杂志排版收敛，避免拥挤 */
+  h1, h2 {
+    font-family: var(--font-serif); font-weight: 600; line-height: 1.16; letter-spacing: .01em;
+  }
+  h1 { font-size: var(--fs-display); }
+  h2 { font-size: clamp(2.3rem, 4.6vw, 4.2rem); }
+  /* 这屏是「1080p、2k、4k」这种混合全半角的长串，按 4.6vw 仍会挤成三行 */
+  #s2 h2 { font-size: clamp(2.1rem, 4.2vw, 3.9rem); }
+  h1 i, h2 i { font-style: normal; color: color-mix(in srgb, var(--wall-sub) 42%, var(--accent)); }
+  /* 眉题：优雅衬线小写 + 宽字距，编辑设计感 */
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: .7rem;
+    font-family: var(--serif); font-size: var(--fs-eyebrow);
+    letter-spacing: .34em; text-transform: uppercase;
+    color: color-mix(in srgb, var(--ink) 58%, transparent);
+    margin-bottom: 1.4rem;
+  }
+  .eyebrow::before {
+    content: ''; width: 26px; height: 1px;
+    background: color-mix(in srgb, var(--ink) 42%, transparent);
+  }
   .copy p {
-    margin-top: 1.5rem; font-size: 1.06rem; line-height: 1.68; max-width: 27rem;
-    font-weight: 400; color: color-mix(in srgb, var(--ink) 84%, transparent);
+    margin-top: 1.4rem; font-size: var(--fs-body); line-height: 1.82; max-width: 26rem;
+    font-weight: 400; color: color-mix(in srgb, var(--ink) 78%, transparent);
     text-shadow: 0 1px 16px var(--halo);
   }
   h1, h2 { text-shadow: 0 2px 30px var(--halo-2); }
   section.r .copy p { margin-left: auto; }
   .copy b { font-weight: 600; }
 
-  .cta { margin-top: 2rem; display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; pointer-events: auto; }
+  .cta { margin-top: 2.1rem; display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; pointer-events: auto; }
   .btn-line {
-    display: inline-flex; align-items: center; gap: .45rem;
-    font-size: .95rem; font-weight: 500; padding: .62rem 1.25rem; border-radius: 99px;
+    display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+    font-size: .92rem; font-weight: 500; padding: .72rem 1.4rem; border-radius: 99px;
     border: 1.5px solid var(--ink); background: transparent; color: var(--ink);
-    cursor: pointer; transition: background .3s, color .3s; text-decoration: none;
+    cursor: pointer; transition: background .28s ease, color .28s ease, transform .18s ease, box-shadow .28s ease;
+    text-decoration: none;
   }
-  .btn-line:hover { background: var(--ink); color: var(--bg); text-decoration: none; }
+  .btn-line:hover { background: var(--ink); color: var(--bg); text-decoration: none; transform: translateY(-2px); }
+  .btn-line:active { transform: translateY(0) scale(.97); }
   .btn-line small { font-size: .8rem; opacity: .6; }
+  /* 两级视觉层级：主操作实底、次操作描边 */
+  .btn-solid {
+    background: var(--ink); color: var(--bg); border-color: var(--ink);
+    box-shadow: 0 8px 24px -14px color-mix(in srgb, var(--ink) 70%, transparent);
+  }
+  .btn-solid:hover { background: color-mix(in srgb, var(--ink) 84%, var(--wall-sub)); color: var(--bg); }
+  /* 辅助信息：数量 / 清晰度的小字条 */
+  .hero-meta {
+    display: flex; gap: 1.5rem; flex-wrap: wrap; margin-top: 2.4rem;
+    font-size: var(--fs-meta); color: color-mix(in srgb, var(--ink) 56%, transparent);
+  }
+  .hero-meta div { display: flex; flex-direction: column; gap: .2rem; }
+  .hero-meta b {
+    font-family: var(--serif); font-size: 1.35rem; font-weight: 600; line-height: 1;
+    color: var(--ink);
+  }
+  .hero-meta span { letter-spacing: .06em; }
 
   /* ================= 首屏 3D 壁纸卡片（CodePen markmiro/wbqMPa） =================
      卡片正面显示「当前背景」那张壁纸的清晰版，鼠标按下指针位置做 rotate3d 倾斜，
      .tilt-glow 叠一层随指针走的径向高光。按钮不参与旋转，始终平整可点。 */
   .tilt-stage {
     position: absolute; right: 7vw; top: 50%; transform: translateY(-50%);
-    width: clamp(230px, 24vw, 340px); perspective: 1500px;
+    width: clamp(300px, 30vw, 440px); perspective: 1600px;
     pointer-events: auto; z-index: 3;
   }
+  /* 画廊纵深：主卡后方两张轻微错位、旋转的预览，营造「一叠画作」的层次 */
+  .tilt-under {
+    /* 只覆盖卡片区域（不盖住下方的 meta / 按钮），保持与主卡一致的 4:3 */
+    position: absolute; top: 0; left: 0; right: 0; aspect-ratio: 4 / 3; border-radius: 22px;
+    background-size: cover; background-position: center; background-color: var(--card);
+    box-shadow: 0 20px 50px -26px color-mix(in srgb, var(--ink) 40%, transparent);
+    transition: transform .5s cubic-bezier(.2,.7,.2,1), opacity .5s ease;
+    opacity: .85;
+  }
+  .tilt-under.u2 { transform: translate(26px, -20px) rotate(5.5deg) scale(.94); filter: saturate(.7); }
+  .tilt-under.u1 { transform: translate(13px, -10px) rotate(2.8deg) scale(.97); filter: saturate(.82); }
+  .tilt-stage:hover .tilt-under.u2 { transform: translate(34px, -28px) rotate(7deg) scale(.93); }
+  .tilt-stage:hover .tilt-under.u1 { transform: translate(18px, -15px) rotate(4deg) scale(.96); }
+
   .tilt-card {
     position: relative; width: 100%; aspect-ratio: 4 / 3;
-    border-radius: 16px; background-size: cover; background-position: center;
-    background-color: var(--card); box-shadow: 0 18px 44px rgba(0,0,0,.34);
-    transition: transform .3s ease-out, box-shadow .3s ease-out;
+    border-radius: 22px; background-size: cover; background-position: center;
+    background-color: var(--card);
+    box-shadow: 0 26px 60px -28px color-mix(in srgb, var(--ink) 52%, transparent),
+                0 2px 10px -4px color-mix(in srgb, var(--ink) 30%, transparent),
+                inset 0 0 0 1px rgba(255,255,255,.35);
+    transition: transform .35s cubic-bezier(.2,.7,.2,1), box-shadow .35s ease;
     transform-style: preserve-3d; will-change: transform;
   }
-  .tilt-card::after {   /* 底部压暗，让白字读得清 */
+  .tilt-card::after {   /* 底部柔和压暗，让白字读得清（不用重黑投影） */
     content: ''; position: absolute; inset: 0; border-radius: inherit;
-    background: linear-gradient(0deg, rgba(0,0,0,.5), transparent 42%);
+    background: linear-gradient(0deg, rgba(18,14,24,.52), transparent 38%);
     pointer-events: none;
   }
   .tilt-glow {
@@ -238,45 +336,181 @@
     z-index: 1; mix-blend-mode: soft-light;
   }
   .tilt-info {
-    position: absolute; left: 16px; right: 16px; bottom: 14px; z-index: 2;
-    color: #fff; pointer-events: none; text-shadow: 0 1px 8px rgba(0,0,0,.6);
+    position: absolute; left: 20px; right: 20px; bottom: 18px; z-index: 2;
+    color: #fff; pointer-events: none; text-shadow: 0 1px 10px rgba(0,0,0,.55);
   }
   .tilt-badge {
-    display: inline-block; font-size: .68rem; letter-spacing: .08em;
-    padding: 3px 9px; border: 1px solid rgba(255,255,255,.7); border-radius: 99px;
-    margin-bottom: 8px;
+    display: inline-block; font-size: .66rem; letter-spacing: .16em; text-transform: uppercase;
+    padding: 4px 11px; border: 1px solid rgba(255,255,255,.6); border-radius: 99px;
+    background: rgba(255,255,255,.1); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    margin-bottom: 9px;
   }
-  .tilt-name { display: block; font-size: .78rem; opacity: .9; word-break: break-all; }
-  .tilt-bar { display: flex; gap: .55rem; margin-top: 16px; justify-content: center; }
-  .tilt-bar .btn-line { font-size: .82rem; padding: .5rem .95rem; }
+  .tilt-name { display: block; font-size: .82rem; opacity: .92; word-break: break-all; font-weight: 500; }
+  .tilt-meta {
+    position: relative; z-index: 4;   /* 抬到错位预览层之上，避免文字被盖住 */
+    display: flex; align-items: center; justify-content: space-between;
+    margin-top: 14px; padding: 0 4px;
+    font-size: var(--fs-meta); color: color-mix(in srgb, var(--ink) 62%, transparent);
+  }
+  .tilt-meta .idx { font-family: var(--serif); letter-spacing: .1em; }
+  .tilt-meta .idx b { font-size: 1.1rem; color: var(--ink); font-weight: 600; }
+  .tilt-bar { position: relative; z-index: 4; display: flex; gap: .6rem; margin-top: 12px; justify-content: center; }
+  .tilt-bar .btn-line { font-size: .82rem; padding: .58rem 1.1rem; }
+
+  /* 首屏左右 46 / 54：文案与卡片在同一 flex 行内按比例分配，不再绝对定位 */
+  #s1.hero-sec { justify-content: space-between; gap: 4vw; }
+  #s1 .copy { flex: 0 0 46%; max-width: none; }
+  #s1 .tilt-stage {
+    position: relative; right: auto; top: auto; transform: none;
+    flex: 0 0 54%; width: auto; max-width: 540px;
+  }
+  @media (max-width: 980px) {
+    #s1.hero-sec { flex-direction: column; justify-content: center; align-items: flex-start; gap: 1rem; }
+    #s1 .copy, #s1 .tilt-stage { flex: none; width: 100%; max-width: 560px; }
+    #s1 .tilt-stage { margin-top: 1rem; }
+  }
   @media (max-width: 820px) {
-    #s1.hero-sec { flex-direction: column; justify-content: center; align-items: flex-start; padding-top: 6vh; }
-    .tilt-stage { position: static; transform: none; width: min(72vw, 300px); margin-top: 1.4rem; }
+    #s1.hero-sec { padding-top: 84px; padding-bottom: 24px; }
+    #s1 .tilt-stage { width: min(64vw, 320px); }
+    #s1 .copy p { margin-top: 1rem; line-height: 1.68; }
+    #s1 .hero-meta { margin-top: 1.4rem; }
+    #s1 .tilt-meta { margin-top: 8px; }
+    #s1 .tilt-bar { margin-top: 8px; }
+  }
+  /* 超窄屏：卡片再收一档，保证下载/换图按钮落在首屏内可点 */
+  @media (max-width: 420px) {
+    #s1.hero-sec { padding-top: 76px; }
+    #s1 .tilt-stage { width: min(60vw, 270px); }
+    #s1 h1 { font-size: clamp(2.1rem, 10vw, 2.8rem); }
+    #s1 .hero-meta { margin-top: 1rem; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .tilt-card { transition: none; }
+    .tilt-card, .tilt-under { transition: none; }
+  }
+
+  /* ================= 壁纸探索区（第 2 屏 · 画廊陈列） =================
+     横向 rail 用按钮 / 拖拽 / 触摸滚动，不依赖滚轮（滚轮已被整页翻页接管）。 */
+  section.explore-sec { pointer-events: auto; padding-left: 7vw; padding-right: 7vw; }
+  .explore-inner { width: 100%; max-width: 1180px; margin: 0 auto; }
+  .explore-head { max-width: 34rem; }
+  .explore-head h2 { margin-top: 0; }
+  .explore-toolbar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 1rem; margin: 2rem 0 1rem; flex-wrap: wrap;
+  }
+  .ex-tabs {
+    display: inline-flex; gap: .3rem; padding: 4px; border-radius: 99px;
+    background: color-mix(in srgb, var(--card) 72%, transparent);
+    border: 1px solid var(--line);
+  }
+  .ex-tab {
+    appearance: none; border: 0; background: transparent; cursor: pointer;
+    font: inherit; font-size: .85rem; font-weight: 500;
+    color: color-mix(in srgb, var(--ink) 62%, transparent);
+    padding: .5rem 1.05rem; border-radius: 99px;
+    transition: background .28s ease, color .28s ease, transform .18s ease;
+  }
+  .ex-tab:hover { color: var(--ink); }
+  .ex-tab:active { transform: scale(.96); }
+  .ex-tab.on {
+    background: var(--ink); color: var(--bg);
+    box-shadow: 0 3px 12px -6px color-mix(in srgb, var(--ink) 60%, transparent);
+  }
+  .ex-nav { display: flex; gap: .5rem; }
+  .ex-arrow {
+    width: 38px; height: 38px; border-radius: 50%; cursor: pointer;
+    border: 1px solid var(--line-2); background: color-mix(in srgb, var(--card) 72%, transparent);
+    color: var(--ink); font-size: 1.05rem; line-height: 1;
+    display: grid; place-items: center;
+    transition: background .25s, color .25s, transform .18s;
+  }
+  .ex-arrow:hover { background: var(--ink); color: var(--bg); }
+  .ex-arrow:active { transform: scale(.9); }
+  .ex-rail {
+    display: flex; gap: 16px; overflow-x: auto; overflow-y: hidden;
+    scroll-snap-type: x mandatory; scrollbar-width: none;
+    padding: 4px 2px 16px; margin: 0 -2px;
+    -webkit-overflow-scrolling: touch; cursor: grab;
+  }
+  .ex-rail::-webkit-scrollbar { display: none; }
+  .ex-rail.dragging { cursor: grabbing; scroll-snap-type: none; user-select: none; }
+  .ex-card {
+    flex: 0 0 clamp(180px, 19vw, 244px); scroll-snap-align: start;
+    appearance: none; border: 0; padding: 0; cursor: pointer;
+    background: transparent; text-align: left; color: var(--ink);
+    border-radius: 14px; overflow: hidden;
+    box-shadow: 0 8px 26px -18px color-mix(in srgb, var(--ink) 50%, transparent);
+    transition: transform .38s cubic-bezier(.2,.8,.2,1), box-shadow .38s ease;
+  }
+  .ex-card:hover {
+    transform: translateY(-6px) scale(1.02);
+    box-shadow: 0 18px 40px -20px color-mix(in srgb, var(--ink) 60%, transparent);
+  }
+  .ex-card:active { transform: translateY(-2px) scale(.99); }
+  .ex-card .ex-img {
+    display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover;
+    background: color-mix(in srgb, var(--wall-sub) 30%, var(--paper-2));
+    transition: transform .5s cubic-bezier(.2,.8,.2,1), opacity .4s;
+  }
+  .ex-card:hover .ex-img { transform: scale(1.06); }
+  .ex-card .ex-label {
+    display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+    padding: .7rem .85rem; background: color-mix(in srgb, var(--card) 90%, transparent);
+    font-size: .78rem;
+  }
+  .ex-card .ex-label b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ex-card .ex-label span { color: var(--muted); font-size: .72rem; flex: none; }
+  .ex-cats {
+    display: flex; align-items: center; gap: .6rem; flex-wrap: wrap;
+    margin-top: 1rem; font-size: .82rem;
+    color: color-mix(in srgb, var(--ink) 55%, transparent);
+  }
+  .ex-cats > span { margin-right: .3rem; letter-spacing: .08em; }
+  .ex-cats a {
+    text-decoration: none; color: var(--ink);
+    padding: .4rem .9rem; border-radius: 99px; border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--card) 60%, transparent);
+    transition: background .25s, color .25s, transform .18s;
+  }
+  .ex-cats a:hover { background: var(--ink); color: var(--bg); text-decoration: none; }
+  .ex-cats a:active { transform: scale(.96); }
+  @media (max-width: 820px) {
+    section.explore-sec { padding-left: 6vw; padding-right: 6vw; }
+    .explore-toolbar { margin: 1.5rem 0 .8rem; }
   }
 
   #bf {
-    position: fixed; left: 0; top: 0; width: 84px; height: 84px; z-index: 3;
-    pointer-events: none; will-change: transform; opacity: .92;
+    position: fixed; left: 0; top: 0; width: 60px; height: 60px; z-index: 3;
+    pointer-events: none; will-change: transform; opacity: .4;
   }
   nav.dots {
     position: fixed; right: max(1.1rem, env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-50%);
     z-index: 4; display: flex; flex-direction: column; gap: 14px;
   }
+  /* 分页指示器：未选中是小圆点，选中拉成一枚细胶囊，配一个居中的细描边 */
   nav.dots button {
-    width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--ink);
-    background: transparent; padding: 0; cursor: pointer; transition: background .3s, transform .3s;
+    width: 8px; height: 8px; border-radius: 99px; border: 1px solid var(--line-2);
+    background: color-mix(in srgb, var(--ink) 12%, transparent); padding: 0; cursor: pointer;
+    transition: width .35s cubic-bezier(.2,.8,.2,1), background .3s, border-color .3s;
   }
-  nav.dots button.on { background: var(--ink); transform: scale(1.35); }
+  nav.dots button:hover { background: color-mix(in srgb, var(--ink) 40%, transparent); }
+  nav.dots button.on { width: 26px; background: var(--ink); border-color: var(--ink); }
   nav.dots button:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+  /* 滚动提示：贴左侧、竖排细字 + 一根呼吸短线，不再居中飘在底部 */
   #hint {
-    position: fixed; left: 50%; bottom: calc(1.4rem + env(safe-area-inset-bottom, 0px));
-    transform: translateX(-50%); z-index: 4; font-size: .86rem; opacity: .72;
-    transition: opacity .8s; white-space: nowrap; pointer-events: none;
+    position: fixed; left: clamp(16px, 5vw, 64px); bottom: calc(1.8rem + env(safe-area-inset-bottom, 0px));
+    z-index: 4; font-size: .7rem; letter-spacing: .18em; text-transform: uppercase;
+    opacity: .55; transition: opacity .8s; pointer-events: none;
     color: var(--ink); mix-blend-mode: var(--hint-blend, multiply);
+    display: flex; align-items: center; gap: .6rem;
   }
+  #hint::before {
+    content: ''; width: 1px; height: 22px;
+    background: linear-gradient(to bottom, transparent, var(--ink));
+    animation: hintPulse 2.2s ease-in-out infinite;
+  }
+  @keyframes hintPulse { 0%,100% { opacity: .3; transform: scaleY(.7); } 50% { opacity: 1; transform: scaleY(1); } }
+  @media (prefers-reduced-motion: reduce) { #hint::before { animation: none; } }
 
   /* ================= API 示例（纸面升起） ================= */
   section.api-doc {
@@ -422,33 +656,47 @@
   /* ================= 顶部导航（滚动时彩虹下划线 / logo 收缩） ================= */
   nav.topbar {
     position: fixed; top: 0; left: 0; right: 0; z-index: 40;
-    display: flex; align-items: center; justify-content: space-between; gap: 16px;
-    padding: 13px clamp(16px, 5vw, 64px);
-    background: color-mix(in srgb, var(--bg) 46%, transparent);
-    backdrop-filter: blur(12px) saturate(1.25);
-    -webkit-backdrop-filter: blur(12px) saturate(1.25);
+    display: flex; align-items: center; justify-content: space-between; gap: 20px;
+    height: 72px; padding: 0 clamp(18px, 4.5vw, 64px);
+    background: color-mix(in srgb, var(--bg) 58%, transparent);
+    backdrop-filter: blur(18px) saturate(1.4);
+    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    border-bottom: 1px solid color-mix(in srgb, var(--ink) 6%, transparent);
     pointer-events: auto;
+    transition: background .4s ease, box-shadow .4s ease, border-color .4s ease;
   }
-  /* 底边 = 滚动进度条：彩虹色，长度按「翻到第几屏」推进；
-     用 clip-path 揭幕而不是 scaleX，色带才不会随进度被压扁 */
+  /* 滚动后导航收敛：更实的底、极轻的投影，视觉上安静地退到背景 */
+  nav.topbar.scrolled {
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    box-shadow: 0 6px 26px -18px color-mix(in srgb, var(--ink) 55%, transparent);
+    border-bottom-color: color-mix(in srgb, var(--ink) 10%, transparent);
+  }
+  /* 底边 = 滚动进度条：低饱和暖色细线，长度按「翻到第几屏」推进。
+     不再是彩虹色带，只留一条克制的暖灰金线；用 clip-path 揭幕不被压扁。 */
   nav.topbar::after {
     content: ''; position: absolute; left: 0; bottom: 0; height: 2px; width: 100%;
     background: linear-gradient(90deg,
-      #e2603f 0%, #e8a13c 14%, #d9c24a 28%,
-      #4fae74 45%, #3d8fd0 62%, #6a5bc4 80%, #c05a9a 100%);
+      color-mix(in srgb, var(--wall-sub) 70%, var(--ink)) 0%,
+      color-mix(in srgb, var(--wall-main) 60%, var(--accent)) 100%);
     clip-path: inset(0 var(--spc, 100%) 0 0);
-    /* 进度条自己渐显，不用等 scrolled 阈值，避免「突然冒出 17%」 */
     opacity: var(--bar-o, 0);
+    transition: opacity .5s ease, background .5s ease;
   }
 
   .logo {
-    font-family: var(--serif); font-weight: 400; font-size: 1.42rem; letter-spacing: .01em;
-    display: inline-block; color: transparent; white-space: nowrap; text-decoration: none;
-    background: var(--logo-grad);
-    -webkit-background-clip: text; background-clip: text;
+    font-family: var(--font-serif); font-weight: 400; font-size: 1.5rem;
+    letter-spacing: .02em; line-height: 1;
+    display: inline-flex; align-items: center; gap: .5rem;
+    color: var(--ink); white-space: nowrap; text-decoration: none;
     will-change: font-size;
   }
-  .logo:hover { text-decoration: none; filter: saturate(1.15); }
+  /* 品牌小圆点：柔和单色，取代原先的高饱和渐变字 */
+  .logo::before {
+    content: ''; width: 9px; height: 9px; border-radius: 50%;
+    background: color-mix(in srgb, var(--wall-sub) 60%, var(--accent));
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--wall-sub) 40%, transparent);
+  }
+  .logo:hover { text-decoration: none; }
   .logo span { font-style: italic; }
 
   /* 链接区和开关分开放：窄屏时 ul 自己是横滑容器，开关夹在里面会被滑出去 */
@@ -456,20 +704,20 @@
   .nav-right .tt { flex: none; }
   /* ================= Apple Liquid Glass 胶囊导航（作用域 lg-，不碰站点变量） ================= */
   :root {
-    --lg-glass-bg: rgba(255,255,255,.16);
-    --lg-glass-border: rgba(255,255,255,.6);
-    --lg-glass-shadow: rgba(70,50,100,.16);
+    --lg-glass-bg: rgba(255,255,255,.34);
+    --lg-glass-border: rgba(255,255,255,.7);
+    --lg-glass-shadow: rgba(70,50,100,.10);
     --lg-highlight: rgba(255,255,255,.92);
-    --lg-caustic: rgba(255,255,255,.4);
-    --lg-reflect-start: rgba(255,255,255,.6);
+    --lg-caustic: rgba(255,255,255,.3);
+    --lg-reflect-start: rgba(255,255,255,.5);
     --lg-reflect-end: rgba(255,255,255,0);
-    --lg-glare: rgba(255,255,255,.55);
-    --lg-pill-bg: rgba(255,255,255,.74);
-    --lg-pill-shadow: 0 4px 12px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.05), inset 0 1px 1px rgba(255,255,255,.9);
-    --lg-ink: rgba(43,34,51,.5);
+    --lg-glare: rgba(255,255,255,.4);
+    --lg-pill-bg: rgb(var(--wall-lit) / .96);
+    --lg-pill-shadow: 0 4px 12px rgba(0,0,0,.05), 0 1px 2px rgba(0,0,0,.03), inset 0 0 0 1px rgba(255,255,255,.7);
+    --lg-ink: rgba(43,34,51,.55);
     --lg-ink-active: rgba(43,34,51,.96);
-    --lg-blob-1: #7ab8ff; --lg-blob-2: #c9a2f0; --lg-blob-3: #ffc98a;
-    --lg-blob-op: .55;
+    --lg-blob-1: #cfe0f5; --lg-blob-2: #e4d6f0; --lg-blob-3: #f6e3c8;
+    --lg-blob-op: .28;
   }
   :root[data-theme="dark"] {
     --lg-glass-bg: rgba(38,34,50,.5);
@@ -489,8 +737,8 @@
     position: relative; display: flex; align-items: center;
     padding: 4px; border-radius: 99px;
     background: var(--lg-glass-bg);
-    backdrop-filter: blur(40px) saturate(190%);
-    -webkit-backdrop-filter: blur(40px) saturate(190%);
+    backdrop-filter: blur(22px) saturate(150%);
+    -webkit-backdrop-filter: blur(22px) saturate(150%);
     box-shadow:
       0 18px 40px -14px var(--lg-glass-shadow),
       0 6px 16px -8px var(--lg-glass-shadow),
@@ -530,13 +778,14 @@
     transition:transform .5s cubic-bezier(.34,1.3,.64,1), width .5s cubic-bezier(.34,1.3,.64,1), background .5s ease, box-shadow .5s ease;
     z-index:1; pointer-events:none; }
   .lg-btn { position:relative; display:flex; align-items:center; z-index:2;
-    height:38px; padding:0 15px; border:0; border-radius:99px; background:transparent;
-    font:inherit; font-size:.84rem; font-weight:600; color:var(--lg-ink);
+    height:40px; padding:0 17px; border:0; border-radius:99px; background:transparent;
+    font:inherit; font-size:.84rem; font-weight:500; color:var(--lg-ink);
     text-decoration:none; white-space:nowrap; cursor:pointer; -webkit-tap-highlight-color:transparent;
-    transition:color .3s ease; }
+    transition:color .25s ease; }
   .lg-btn .lg-content { display:flex; align-items:center; gap:7px; pointer-events:none;
     transition:transform .2s cubic-bezier(.32,.72,0,1); }
-  .lg-btn:active .lg-content { transform:scale(.92); }
+  .lg-btn .lg-content svg { width:17px; height:17px; }
+  .lg-btn:active .lg-content { transform:scale(.9); }
   .lg-btn.on { color:var(--lg-ink-active); }
   .lg-btn:hover { text-decoration:none; color:var(--lg-ink-active); }
   .lg-nav svg { display:block; }
@@ -567,7 +816,9 @@
   .api-nav { top: 52px; }
 
   @media (max-width: 820px) {
-    section.hero-sec { min-height: 100vh; padding: 72px 6vw 0; }
+    /* 手机端首屏内容自然增高，不再用 100vh + overflow 把卡片按钮裁掉。
+       hero-sec 仍是翻页吸附的目标，section 变高不影响按中心点吸附。 */
+    section.hero-sec { min-height: 100vh; height: auto; padding: 72px 6vw 40px; overflow: visible; }
     nav.dots { display: none; }
     #bf { width: 64px; height: 64px; }
     .copy p { font-size: .98rem; }
@@ -1303,7 +1554,7 @@
     transition-timing-function: cubic-bezier(.4, 0, .2, 1);
     transition-duration: .25s;
   }
-  .tt-input:checked + .tt-svg .tt-container { fill: #2b4360; }
+  .tt-input:checked + .tt-svg .tt-container { fill: #4a4258; }
   .tt-input:checked + .tt-svg .tt-button { transform: translate(28px, 2.333px); }
   .tt-sun { opacity: 1; }
   .tt-input:checked + .tt-svg .tt-sun { opacity: 0; }
@@ -1577,17 +1828,17 @@
         <svg class="tt-svg" viewBox="0 0 69.667 44" xmlns="http://www.w3.org/2000/svg">
           <g transform="translate(3.5 3.5)">
             <g transform="matrix(1, 0, 0, 1, -3.5, -3.5)">
-              <rect class="tt-container" fill="#83cbd8" transform="translate(3.5 3.5)" rx="17.5" height="35" width="60.667"></rect>
+              <rect class="tt-container" fill="#d9d2c4" transform="translate(3.5 3.5)" rx="17.5" height="35" width="60.667"></rect>
             </g>
             <g class="tt-button" transform="translate(2.333 2.333)">
               <g class="tt-sun">
                 <g transform="matrix(1, 0, 0, 1, -5.83, -5.83)">
-                  <circle fill="#f8e664" transform="translate(5.83 5.83)" r="15.167" cy="15.167" cx="15.167"></circle>
+                  <circle fill="#f0e3b8" transform="translate(5.83 5.83)" r="15.167" cy="15.167" cx="15.167"></circle>
                 </g>
                 <g transform="matrix(1, 0, 0, 1, -5.83, -5.83)">
                   <path fill="rgba(246,254,247,0.29)" transform="translate(9.33 9.33)" d="M11.667,0A11.667,11.667,0,1,1,0,11.667,11.667,11.667,0,0,1,11.667,0Z"></path>
                 </g>
-                <circle fill="#fcf4b9" transform="translate(8.167 8.167)" r="7" cy="7" cx="7"></circle>
+                <circle fill="#fbf1cf" transform="translate(8.167 8.167)" r="7" cy="7" cx="7"></circle>
               </g>
               <g class="tt-moon">
                 <g transform="matrix(1, 0, 0, 1, -31.5, -5.83)">
@@ -1633,26 +1884,69 @@
 <!-- ================= 1 ================= -->
 <section class="hero-sec" id="s1">
   <div class="copy">
-    <h1>图荒了？<br>快来<i>抽卡</i></h1>
-    <p>总能找到让你眼前一亮的那一张。整库 <b id="statTotal">七千多</b> 张，横竖屏自适应、按相册随机、无外网依赖 —— 背景这层光，就是从图库里随手抽的一张。</p>
+    <span class="eyebrow">Discover Your Wallpaper</span>
+    <h1>图荒了？<br>快来<i>抽一张</i></h1>
+    <p>总能找到让你眼前一亮的那一张。整库壁纸横竖屏自适应、按相册随机、无外网依赖 —— 背景这层光，就是从图库里随手抽的一张。</p>
     <div class="cta">
-      <a class="btn-line" href="api.html">看 API 示例 <small>↓</small></a>
-      <button class="btn-line" id="turn">换一组壁纸</button>
+      <button class="btn-line btn-solid" id="turn" type="button">换一组壁纸 <small>↗</small></button>
+      <a class="btn-line" href="wall.php#wall">逛壁纸墙 <small>↓</small></a>
+    </div>
+    <div class="hero-meta">
+      <div><b id="statTotal">七千多</b><span>张精选壁纸</span></div>
+      <div><b>4K</b><span>高清原图直出</span></div>
+      <div><b>0</b><span>外网依赖</span></div>
     </div>
   </div>
 
-  <!-- 首屏 3D 壁纸卡片：显示当前背景那张壁纸，可快捷下载 / 换一张 -->
+  <!-- 首屏画廊卡片：主卡显示当前背景壁纸，后方两张错位预览营造纵深 -->
   <div class="tilt-stage" id="tiltStage">
+    <div class="tilt-under u2" id="tiltUnder2"></div>
+    <div class="tilt-under u1" id="tiltUnder1"></div>
     <div class="tilt-card" id="tiltCard">
       <div class="tilt-glow" id="tiltGlow"></div>
       <div class="tilt-info">
-        <span class="tilt-badge">当前背景</span>
+        <span class="tilt-badge">Now Showing</span>
         <span class="tilt-name" id="tiltName">—</span>
       </div>
+    </div>
+    <div class="tilt-meta">
+      <span class="idx">No. <b id="tiltIndex">001</b> / <span id="tiltTotal">—</span></span>
+      <span id="tiltAlbum">随机精选</span>
     </div>
     <div class="tilt-bar">
       <button class="btn-line" id="tiltDl" type="button">下载原图</button>
       <button class="btn-line" id="tiltNext" type="button">换一张</button>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 探索区（第 2 屏 · 画廊陈列） ================= -->
+<section class="hero-sec explore-sec" id="s-gallery">
+  <div class="explore-inner">
+    <div class="explore-head">
+      <span class="eyebrow">Explore the Collection</span>
+      <h2>总有一张<br><i>正合心意</i></h2>
+      <p>精选、最新、随机三组视角，横向翻看，点开即原图。安静地挑，不着急。</p>
+    </div>
+    <div class="explore-toolbar">
+      <div class="ex-tabs" role="tablist" aria-label="壁纸分组">
+        <button class="ex-tab on" type="button" role="tab" aria-selected="true" data-sort="featured">精选</button>
+        <button class="ex-tab" type="button" role="tab" aria-selected="false" data-sort="new">最近更新</button>
+        <button class="ex-tab" type="button" role="tab" aria-selected="false" data-sort="random">随机推荐</button>
+      </div>
+      <div class="ex-nav">
+        <button class="ex-arrow" type="button" id="exPrev" aria-label="向左浏览">←</button>
+        <button class="ex-arrow" type="button" id="exNext" aria-label="向右浏览">→</button>
+      </div>
+    </div>
+    <div class="ex-rail" id="exRail" aria-live="polite"></div>
+    <div class="ex-cats">
+      <span>按相册逛</span>
+      <a href="wall.php#wall">全部</a>
+      <a href="wall.php#wall">风景</a>
+      <a href="wall.php#wall">动漫</a>
+      <a href="wall.php#wall">简约</a>
+      <a href="api.html">API 接口 →</a>
     </div>
   </div>
 </section>
@@ -1711,8 +2005,10 @@ const $ = (id) => document.getElementById(id);
 /* 顶部导航：滚过首屏后出现彩虹进度条，长度 = 当前翻到第几屏 */
 (function () {
   const root = document.documentElement;
+  const bar = $('topbar');
   let span = 1;           // 0% → 100% 对应的滚动距离（首屏顶部到文档区顶部）
   let raf = 0;
+  let scrolledOn = false; // 只在状态翻转时写 class，避免每帧触发 backdrop-filter 重绘
 
   const measure = () => {
     const secs = document.querySelectorAll('section.hero-sec');
@@ -1727,6 +2023,11 @@ const $ = (id) => document.getElementById(id);
     const fade = Math.min(1, Math.max(0, (y - span) / (window.innerHeight * 1.5)));
     root.style.setProperty('--spc', ((1 - p) * 100).toFixed(2) + '%');
     root.style.setProperty('--bar-o', (Math.min(.95, p * 7) * (1 - fade)).toFixed(3));
+    const nowScrolled = y > 24;
+    if (bar && nowScrolled !== scrolledOn) {
+      scrolledOn = nowScrolled;
+      bar.classList.toggle('scrolled', nowScrolled);
+    }
   };
   const on = () => { if (!raf) raf = requestAnimationFrame(paint); };
 
@@ -1756,10 +2057,15 @@ const $ = (id) => document.getElementById(id);
     W = window.innerWidth; H = window.innerHeight;
   }, { passive: true });
 
-  async function fetchList() {
+  async function fetchList(opts) {
+    const o = opts || {};
+    // featured 走后端默认的 chevereto 索引顺序；random/new/name 后端原生支持
+    const sort = o.sort === 'featured' ? 'default'
+      : (o.sort === 'new' || o.sort === 'name' || o.sort === 'random') ? o.sort : 'random';
     const q = new URLSearchParams({
       mode: 'chevereto', action: 'list', format: 'json',
-      per_page: '12', sort: 'random', seed: String(Math.floor(Math.random() * 999999) + 1),
+      per_page: String(o.per_page || 12), sort,
+      seed: String(Math.floor(Math.random() * 999999) + 1),
     });
     const r = await fetch(`${API}?${q}`, { cache: 'no-store' });
     return r.json();
@@ -1770,7 +2076,11 @@ const $ = (id) => document.getElementById(id);
      CSS 的 object-fit:cover + filter:blur 语义最直接，也不用自己处理 uv。 */
   const stack = document.createElement('div');
   stack.className = 'bgstack';
-  // 单独一层承载视差：直接平移 stack 会把它的边界带进视口，露底色
+  // 第二层：辅助色柔和光晕（CSS 渐变，只吃壁纸派生色）
+  const glow = document.createElement('div');
+  glow.className = 'bg-glow';
+  stack.appendChild(glow);
+  // 第三层：壁纸 + 视差。直接平移 stack 会把它的边界带进视口，露底色
   const mover = document.createElement('div');
   mover.className = 'bgmove';
   stack.appendChild(mover);
@@ -1779,25 +2089,181 @@ const $ = (id) => document.getElementById(id);
   // { el, w } —— w 是上一帧写进去的透明度，用来跳过没变化的帧
   const LAYERS = [];
 
+  /* ---------- 壁纸主色提取 ----------
+     从「当前背景那张壁纸」的缩略图采样，聚出三类色：
+       main 主色 —— 画面里占比最高的暖色倾向
+       sub  辅助色 —— 与主色有色相距离、但不过分跳的第二色
+       lit  亮部色 —— 高亮像素的均值，用来提亮文字保护区
+     每张壁纸最多只让这 3 色参与背景渲染；统一做降饱和 + 提亮度 +
+     往暖白收敛，杜绝灰紫脏底 / 过暗 / 过饱和。取色失败就留默认暖纸色。 */
+  /* 性能三原则：
+     1) 同一张壁纸只采样一次 —— 结果按 URL 存进 paletteCache；
+     2) 采样放进 requestIdleCallback 的空闲片段，不占用滚动/翻页关键帧；
+     3) 主题切换只重算 refine（纯数学、微秒级），不重新解码图片。 */
+  const paletteImg = new Image();
+  const paletteCache = new Map();             // src -> { main:[h,s,l], sub:[…], lit:[…] }
+  const CACHE_MAX = 24;
+  let paletteToken = 0;                       // 竞态：只认最后一次请求的结果
+  let lastPaletteSrc = '';                    // 记住当前壁纸URL，主题切换后只重算 refine
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const idle = window.requestIdleCallback
+    ? (fn) => requestIdleCallback(fn, { timeout: 500 })
+    : (fn) => setTimeout(fn, 1);
+
+  function commitPalette(p) {
+    const m = refine(p.main[0], p.main[1], p.main[2], 'main');
+    const s2 = refine(p.sub[0], p.sub[1], p.sub[2], 'sub');
+    const li = refine(p.lit[0], p.lit[1], p.lit[2], 'lit');
+    const st = document.documentElement.style;
+    st.setProperty('--wall-main', m.join(' '));
+    st.setProperty('--wall-sub', s2.join(' '));
+    st.setProperty('--wall-lit', li.join(' '));
+  }
+  // 深浅主题提色方向不同：切换后只重算 refine，不重新采样解码
+  window.addEventListener('wp-theme-change', () => {
+    const p = paletteCache.get(lastPaletteSrc);
+    if (p) idle(() => commitPalette(p));
+  });
+
+  function rgbToHsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    let h = 0, s = 0, l = (mx + mn) / 2;
+    if (d) {
+      s = d / (1 - Math.abs(2 * l - 1));
+      if (mx === r) h = ((g - b) / d) % 6;
+      else if (mx === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      h *= 60; if (h < 0) h += 360;
+    }
+    return [h, s, l];
+  }
+  function hslToRgb(h, s, l) {
+    const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
+    let r = 0, g = 0, b = 0;
+    if (h < 60) { r = c; g = x; } else if (h < 120) { r = x; g = c; }
+    else if (h < 180) { g = c; b = x; } else if (h < 240) { g = x; b = c; }
+    else if (h < 300) { r = x; b = c; } else { r = c; b = x; }
+    return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
+  }
+  /* 把取到的色往「暖纸」方向收敛：降饱和、提亮度、限灰。theme=dark 时改用压暗版。 */
+  function refine(h, s, l, kind) {
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    s = clamp(s, 0, .62) * (kind === 'lit' ? .55 : .7);   // 降饱和
+    if (dark) {
+      l = clamp(l, .16, .42);
+      return hslToRgb(h, s, l);
+    }
+    const lo = kind === 'lit' ? .9 : .84, hi = kind === 'lit' ? .98 : .94;
+    l = clamp(l, lo, hi);                                  // 高亮度，绝不发暗
+    return hslToRgb(h, s, l);
+  }
+
+  function extractPalette(src) {
+    if (!src) return;
+    lastPaletteSrc = src;
+    // 缓存命中：直接用已算好的 HSL 提交，零采样、零解码
+    const hit = paletteCache.get(src);
+    if (hit) { idle(() => commitPalette(hit)); return; }
+    const token = ++paletteToken;
+    paletteImg.onload = function () {
+      if (token !== paletteToken) return;                  // 已被更新的壁纸取代
+      // 采样放进空闲片段，避免和滚动翻页抢主线程
+      idle(() => {
+        if (token !== paletteToken) return;
+        try {
+          const cv = document.createElement('canvas');
+          const W = 40, H = 40;                            // 40×40=1600 px，采样成本极低
+          cv.width = W; cv.height = H;
+          const ctx = cv.getContext('2d', { willReadFrequently: true });
+          ctx.drawImage(paletteImg, 0, 0, W, H);
+          const data = ctx.getImageData(0, 0, W, H).data;
+          const buckets = new Map();
+          let bright = [0, 0, 0], brightN = 0;
+          for (let i = 0; i < data.length; i += 4) {
+            const r = data[i], g = data[i + 1], b = data[i + 2];
+            const [h, s, l] = rgbToHsl(r, g, b);
+            if (s < .08 || l < .1 || l > .98) continue;    // 丢掉近灰、死黑、纯白
+            const key = Math.floor(h / 30) + '-' + Math.floor(s * 4);
+            const cur = buckets.get(key) || { h: 0, s: 0, l: 0, n: 0 };
+            cur.h += h; cur.s += s; cur.l += l; cur.n++;
+            buckets.set(key, cur);
+            if (l > .78 && s < .7) { bright[0] += r; bright[1] += g; bright[2] += b; brightN++; }
+          }
+          const tops = Array.from(buckets.values())
+            .filter(b => b.n >= 2)
+            .sort((a, b) => b.n - a.n)
+            .slice(0, 6)
+            .map(b => ({ h: b.h / b.n, s: b.s / b.n, l: b.l / b.n, n: b.n }));
+          if (tops.length < 2) return;                     // 取不到足够色就退回默认
+          const main = tops[0];
+          // 辅助色：优先取色相相差 ≥30° 的次色，避免两色挨太近混成一坨
+          const sub = tops.slice(1).find(b => {
+            const d = Math.abs(b.h - main.h); return Math.min(d, 360 - d) >= 30;
+          }) || tops[1];
+          let lit;
+          if (brightN > 3) {
+            lit = rgbToHsl(bright[0] / brightN, bright[1] / brightN, bright[2] / brightN);
+          } else {
+            lit = [main.h, main.s * .5, Math.max(.86, main.l + .2)];
+          }
+          const p = {
+            main: [main.h, main.s, main.l],
+            sub: [sub.h, sub.s, sub.l],
+            lit,
+          };
+          // 存缓存（限定条数，简单的 FIFO 淘汰）
+          if (paletteCache.size >= CACHE_MAX) paletteCache.delete(paletteCache.keys().next().value);
+          paletteCache.set(src, p);
+          commitPalette(p);
+        } catch (e) { /* 跨域或任何异常：保留默认暖纸色，不动背景 */ }
+      });
+    };
+    paletteImg.onerror = function () { /* 取色失败静默退回 */ };
+    paletteImg.crossOrigin = 'anonymous';                 // 同源图无副作用，跨域也能取色
+    paletteImg.src = src;
+  }
+
   /* ---------- 首屏 3D 卡片：与背景共用同一份壁纸数据 ---------- */
   const card     = $('tiltCard');
   const cardGlow = $('tiltGlow');
   const cardName = $('tiltName');
+  const under1   = $('tiltUnder1');
+  const under2   = $('tiltUnder2');
+  const tiltIdx  = $('tiltIndex');
+  const tiltTot  = $('tiltTotal');
+  const tiltAl   = $('tiltAlbum');
   let curItems = [];      // 当前抽到的壁纸，下载按钮取第一张
-  function syncCard(list) {
+
+  /* 用离屏 Image 预解码后再换背景，配合 CSS opacity 过渡做自然淡入淡出，
+     避免直接替换 background-image 造成的白闪。 */
+  function fadeSwap(el, url) {
+    if (!el || el._url === url) return;
+    el._url = url;
+    el.style.opacity = '0';
+    const img = new Image();
+    img.onload = () => { if (el._url === url) { el.style.backgroundImage = `url("${url}")`; el.style.opacity = ''; } };
+    img.onerror = () => { if (el._url === url) { el.style.backgroundImage = `url("${url}")`; el.style.opacity = ''; } };
+    img.src = url;
+  }
+
+  function syncCard(list, total) {
     curItems = list || [];
     if (!card) return;
     const it = curItems[0];
     if (!it) return;
     // 卡片用清晰版 md，背景用模糊的同源图 —— 两者指向同一张壁纸
     const url = it.md || it.thumb || it.full;
-    if (card._url !== url) {
-      card.style.backgroundImage = `url("${url}")`;
-      card._url = url;
-    }
+    fadeSwap(card, url);
+    // 后方两张预览取同批的第 2、3 张，形成画廊纵深
+    fadeSwap(under1, (curItems[1] && (curItems[1].md || curItems[1].thumb)) || url);
+    fadeSwap(under2, (curItems[2] && (curItems[2].md || curItems[2].thumb)) || url);
     if (cardName && cardName.textContent !== (it.name || '')) {
       cardName.textContent = it.name || '随机壁纸';
     }
+    if (tiltIdx) tiltIdx.textContent = String(1).padStart(3, '0');
+    if (tiltTot && total) tiltTot.textContent = Number(total).toLocaleString();
+    if (tiltAl) tiltAl.textContent = it.album_name || '随机精选';
   }
 
   /* 滚动时只让「下一层」淡入，当前层始终保持 1：
@@ -1820,7 +2286,7 @@ const $ = (id) => document.getElementById(id);
     }
   }
 
-  function applyBackdrop(list) {
+  function applyBackdrop(list, total) {
     LAYERS.splice(0).forEach(o => o.el.remove());
 
     list.slice(0, N).forEach((it, i) => {
@@ -1837,7 +2303,8 @@ const $ = (id) => document.getElementById(id);
 
     paintLayers(window.scrollY);
     stack.classList.add('on');
-    syncCard(list);
+    syncCard(list, total);
+    if (list[0]) extractPalette(list[0].md || list[0].thumb);
   }
 
   /* ---------- 导航点 ---------- */
@@ -1903,7 +2370,7 @@ const $ = (id) => document.getElementById(id);
     turnBtn.dataset.busy = '1';
     try {
       const d = await fetchList();
-      if (d && d.items && d.items.length) applyBackdrop(d.items);
+      if (d && d.items && d.items.length) applyBackdrop(d.items, d.total);
     } catch (_) { /* 换图失败就保持原样，不要弹错 */ }
     turnBtn.dataset.busy = '';
   });
@@ -1934,14 +2401,10 @@ const $ = (id) => document.getElementById(id);
     });
   }
 
-  /* 卡片「下载原图」：复用壁纸墙那套 fetch→blob→a.download，失败则新标签打开 */
-  const dlBtn = $('tiltDl');
-  if (dlBtn) dlBtn.addEventListener('click', async (e) => {
-    e.preventDefault(); e.stopPropagation();
-    const it = curItems[0];
+  /* 下载原图：fetch→blob→a.download，失败则新标签打开。
+     首页卡片与探索区共用同一套，避免两处逻辑漂移。 */
+  async function downloadWallpaper(it) {
     if (!it) return;
-    if (dlBtn.dataset.busy) return;
-    dlBtn.dataset.busy = '1';
     try {
       const r = await fetch(it.full, { cache: 'force-cache' });
       if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -1955,8 +2418,95 @@ const $ = (id) => document.getElementById(id);
     } catch (_) {
       window.open(it.full, '_blank');
     }
+  }
+  const dlBtn = $('tiltDl');
+  if (dlBtn) dlBtn.addEventListener('click', async (e) => {
+    e.preventDefault(); e.stopPropagation();
+    const it = curItems[0];
+    if (!it || dlBtn.dataset.busy) return;
+    dlBtn.dataset.busy = '1';
+    await downloadWallpaper(it);
     dlBtn.dataset.busy = '';
   });
+
+  /* ---------- 探索区：精选 / 最近 / 随机，横向画廊 ---------- */
+  const exRail = $('exRail');
+  if (exRail) {
+    const exTabs = Array.from(document.querySelectorAll('.ex-tab'));
+    const exPrev = $('exPrev'), exNext = $('exNext');
+    let exItems = [], exToken = 0, dragging = false, sx = 0, sl = 0, moved = 0;
+
+    function renderRail(items) {
+      exItems = items || [];
+      exRail.innerHTML = '';
+      exItems.forEach((it, i) => {
+        const img = it.md || it.thumb || it.full;
+        const name = it.name || ('壁纸 ' + (i + 1));
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'ex-card';
+        card.setAttribute('aria-label', '下载 ' + name);
+        const im = document.createElement('img');
+        im.className = 'ex-img'; im.src = img; im.alt = name;
+        im.loading = 'lazy'; im.decoding = 'async';
+        const label = document.createElement('span');
+        label.className = 'ex-label';
+        const b = document.createElement('b'); b.textContent = name;
+        const tag = document.createElement('span'); tag.textContent = '原图 ↓';
+        label.appendChild(b); label.appendChild(tag);
+        card.appendChild(im); card.appendChild(label);
+        card.addEventListener('click', () => { if (moved < 6) downloadWallpaper(it); });
+        exRail.appendChild(card);
+      });
+    }
+
+    async function loadGroup(sort) {
+      const token = ++exToken;
+      try {
+        const d = await fetchList({ sort, per_page: 12 });
+        if (token !== exToken) return;                 // 只认最后一次点击
+        renderRail(d.items || []);
+        exRail.scrollLeft = 0;
+      } catch (_) { /* 拉取失败保留上一组，不弹错 */ }
+    }
+
+    exTabs.forEach(t => t.addEventListener('click', () => {
+      exTabs.forEach(x => {
+        const on = x === t;
+        x.classList.toggle('on', on);
+        x.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      loadGroup(t.dataset.sort);
+    }));
+
+    // 横向滚动用按钮：一次推两张卡的宽度
+    const page = () => {
+      const first = exRail.querySelector('.ex-card');
+      return first ? first.offsetWidth + 16 : 260;
+    };
+    if (exPrev) exPrev.addEventListener('click', () => exRail.scrollBy({ left: -page() * 2, behavior: reduce ? 'auto' : 'smooth' }));
+    if (exNext) exNext.addEventListener('click', () => exRail.scrollBy({ left: page() * 2, behavior: reduce ? 'auto' : 'smooth' }));
+
+    // 拖拽 / 触摸横向浏览（滚轮已被翻页接管，这里走指针事件）
+    exRail.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      dragging = true; moved = 0; sx = e.clientX; sl = exRail.scrollLeft;
+      exRail.classList.add('dragging');
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - sx;
+      moved = Math.abs(dx);
+      exRail.scrollLeft = sl - dx;
+    });
+    window.addEventListener('pointerup', () => {
+      if (!dragging) return;
+      dragging = false; exRail.classList.remove('dragging');
+      setTimeout(() => { moved = 0; }, 0);            // 让紧随的 click 能读到 moved
+    });
+
+    loadGroup('featured');
+  }
 
   /* 卡片「换一张」：直接复用换壁纸那套（背景 + 卡片一起换） */
   const nextBtn = $('tiltNext');
@@ -2234,7 +2784,7 @@ const $ = (id) => document.getElementById(id);
       const st = $('statTotal');
       if (st && d.total) st.textContent = Number(d.total).toLocaleString();
 
-      applyBackdrop(list);
+      applyBackdrop(list, d.total);
       measureLayout();
 
       // 首屏那张解码完再撤遮罩，否则会先看到底色再「跳」出壁纸
@@ -2353,14 +2903,15 @@ const $ = (id) => document.getElementById(id);
   var sm = matchMedia('(max-width: 820px)').matches;
 
   // 手机屏小，同样的模糊半径会糊成一片雾，默认收一档
-  var DEF = { blur: sm ? 20 : 30, scrim: 64, paper: 16, sat: 126, snap: 45, flip: 100, bounce: 60 };
+  var DEF = { blur: sm ? 24 : 34, scrim: 62, paper: 10, sat: 112, snap: 45, flip: 100, bounce: 60 };
 
   // 预设四组，与按钮顺序一致（只管背景四项，滚动参数保持用户自己的选择）
+  // 整体降低饱和度上限，避免大面积灰紫；壁纸层透明度交给 --photo-o
   var PRESETS = [
-    { blur: 14, scrim: 44, paper: 4, sat: 120 },
-    { blur: 30, scrim: 64, paper: 16, sat: 126 },
-    { blur: 40, scrim: 80, paper: 34, sat: 96 },
-    { blur: 20, scrim: 50, paper: 2, sat: 178 }
+    { blur: 18, scrim: 48, paper: 6,  sat: 104 },
+    { blur: 34, scrim: 62, paper: 10, sat: 112 },
+    { blur: 44, scrim: 78, paper: 26, sat: 88  },
+    { blur: 26, scrim: 52, paper: 4,  sat: 140 }
   ];
   var P = Object.assign({}, DEF);
 
@@ -2534,6 +3085,7 @@ const $ = (id) => document.getElementById(id);
       var t = box.checked ? 'dark' : 'light';
       apply(t);
       try { localStorage.setItem(KEY, t); } catch (e) {}
+      window.dispatchEvent(new Event('wp-theme-change'));
     });
   }
 
