@@ -1,6 +1,6 @@
 /* boxicons 精简版：覆盖 api.html 全部图标，字体已按实际字形子集化 */
-@font-face{font-family:"boxicons";src:url("/assets/fonts/boxicons-subset.woff2?v=2") format("woff2");font-weight:normal;font-style:normal;font-display:swap}
-[class^="bx-"],[class*=" bx-"]{font-family:"boxicons" !important;font-size:24px;font-style:normal;font-weight:normal;font-variant:normal;text-transform:none;line-height:1;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+@font-face{font-family:"boxicons";src:url("/assets/fonts/boxicons-subset.woff2?v=3") format("woff2");font-weight:normal;font-style:normal;font-display:swap}
+.bx{font-family:"boxicons" !important;font-size:24px;font-style:normal;font-weight:normal;font-variant:normal;text-transform:none;line-height:1;display:inline-block;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
 .bx-chevron-right:before{content:"\ea50"}
 .bx-desktop:before{content:"\ea96"}
 .bx-home:before{content:"\eb12"}
