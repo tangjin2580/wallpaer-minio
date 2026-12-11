@@ -116,23 +116,20 @@ header('Cache-Control: no-cache, must-revalidate');
   .sb-cap[aria-expanded="false"] .cap-chev { transform: rotate(-90deg); }
   .sb-cap.collapsible { cursor: pointer; border-radius: 6px; }
   .sb-cap.collapsible:hover { color: var(--txt); opacity: 1; }
+  /* API 风格：整行胶囊菜单项（48px 全圆角），选中=浅底+高亮文字 */
   .sb-item {
     position: relative; display: flex; align-items: center; gap: 11px;
-    width: 100%; height: 38px; padding: 0 10px; margin-bottom: 2px;
-    border-radius: 9px; color: var(--muted); font-size: 13px; text-align: left;
+    width: calc(100% - 6px); height: 40px; padding: 0 14px; margin: 0 3px 3px;
+    border-radius: 48px; color: var(--muted); font-size: 13px; text-align: left;
     transition: background .18s ease, color .18s ease; white-space: nowrap;
   }
   .sb-item svg { width: 18px; height: 18px; flex: none; pointer-events: none; }
   .sb-item .lbl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .sb-item .n { font-size: 11px; opacity: .55; flex: none; }
   .sb-item:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
-  @media (hover: hover) { .sb-item:hover { background: var(--hover); color: var(--txt); } }
-  .sb-item[aria-selected="true"] { background: var(--sel); color: var(--txt); font-weight: 600; }
-  .sb-item[aria-selected="true"]::before {
-    content: ''; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px;
-    border-radius: 0 3px 3px 0; background: var(--acc);
-  }
-  .sb-item[aria-selected="true"] svg { color: var(--acc-2); }
+  @media (hover: hover) { .sb-item:hover { background: var(--hover); color: var(--acc-2); } }
+  .sb-item[aria-selected="true"] { background: var(--sel); color: var(--acc-2); font-weight: 600; }
+  .sb-item[aria-selected="true"] svg { color: var(--acc); }
   .sb-search {
     display: flex; align-items: center; gap: 7px; height: 32px; margin: 0 4px 8px;
     padding: 0 10px; border-radius: 8px; background: rgba(255,255,255,.04);
@@ -182,41 +179,70 @@ header('Cache-Control: no-cache, must-revalidate');
   button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
   a { color: var(--acc); text-decoration: none; }
 
-  /* ============ 第一层：全局导航 ============ */
+  /* ============ 第一层：全局导航（API 风格顶栏） ============ */
   .topbar {
     position: sticky; top: 0; z-index: 40;
     height: var(--head-h);
-    display: flex; align-items: center; gap: 12px;
+    display: flex; align-items: center; gap: 18px;
     padding: 0 clamp(14px, 3vw, 30px);
     background: var(--nav-bg);
     backdrop-filter: blur(16px) saturate(1.2);
     -webkit-backdrop-filter: blur(16px) saturate(1.2);
     border-bottom: 1px solid var(--line);
   }
-  .brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; letter-spacing: .2px; white-space: nowrap; }
-  .brand .dot {
-    width: 8px; height: 8px; border-radius: 50%;
-    background: linear-gradient(135deg, var(--acc), var(--acc-2));
+  /* ☰ 菜单按钮：桌面折叠侧栏 / 移动开抽屉 */
+  .menu-btn { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 8px; color: var(--txt); transition: .18s; }
+  .menu-btn:hover { background: var(--hover); color: var(--acc-2); }
+  .menu-btn svg { width: 20px; height: 20px; }
+  /* ← 返回首页 */
+  .nav-link { font-size: 13px; color: var(--muted); white-space: nowrap; transition: .18s; flex: none; }
+  .nav-link:hover { color: var(--acc-2); }
+  /* 搜索框：灰底输入 + 实心圆角按钮（API 风格） */
+  .nav-search { width: 100%; max-width: 360px; }
+  .nav-search-input { display: flex; align-items: center; height: 34px; border-radius: 999px; }
+  .nav-search-input input {
+    flex: 1; min-width: 0; height: 100%; padding: 0 15px; border: none; outline: none;
+    background: var(--hover); color: var(--txt); font-size: 12.5px;
+    border-radius: 999px 0 0 999px;
   }
+  .nav-search-input input::placeholder { color: var(--muted); }
+  .nav-search-input button {
+    width: 38px; height: 100%; flex: none; display: grid; place-items: center;
+    background: var(--acc); color: #0b0a12; border-radius: 0 999px 999px 0; transition: .18s;
+  }
+  .nav-search-input button:hover { background: var(--acc-2); }
+  .nav-search-input button svg { width: 16px; height: 16px; }
   .spacer { flex: 1; }
-  .gnav-list { display: flex; align-items: center; gap: 2px; }
-  .gnav-list a, .gnav-list button {
-    display: inline-flex; align-items: center; gap: 6px;
-    height: 34px; padding: 0 11px; border-radius: 8px;
-    font-size: 12.5px; color: var(--muted); white-space: nowrap; transition: .18s;
+  /* 服务徽章 */
+  .api-badge {
+    display: inline-flex; align-items: center; gap: 6px; flex: none;
+    font-size: 11.5px; font-weight: 600; color: var(--acc-2);
+    background: var(--sel); padding: 6px 12px; border-radius: 999px; white-space: nowrap;
   }
-  .gnav-list a:hover, .gnav-list button:hover { background: var(--hover); color: var(--txt); }
-  .gnav-list a.current { color: var(--txt); background: var(--sel); font-weight: 600; }
-  .gnav-list svg { width: 15px; height: 15px; }
-  .gnav-sep { width: 1px; height: 18px; background: var(--line); margin: 0 4px; }
-  .theme-toggle {
-    width: 34px; height: 34px; padding: 0; display: grid; place-items: center;
-    border-radius: 8px; color: var(--muted); border: 1px solid var(--line); transition: .18s;
+  /* 主题拨动开关（API swith-lm 造型，深色紫配色） */
+  .theme-switch {
+    position: relative; flex: none; width: 46px; height: 24px; border-radius: 999px;
+    background: var(--hover); border: 1px solid var(--line); padding: 0; transition: .2s;
   }
-  .theme-toggle:hover { color: var(--txt); background: var(--hover); }
-  .theme-toggle svg { width: 16px; height: 16px; }
-  .menu-btn { display: none; width: 34px; height: 34px; place-items: center; border-radius: 8px; color: var(--txt); }
-  .menu-btn svg { width: 19px; height: 19px; }
+  .theme-switch .sw-ball {
+    position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%;
+    background: var(--acc); transition: transform .22s ease;
+  }
+  .theme-switch .sw-ico { position: absolute; top: 50%; transform: translateY(-50%); width: 12px; height: 12px; pointer-events: none; }
+  .theme-switch .sw-moon { right: 6px; color: #e6c27a; }
+  .theme-switch .sw-sun { left: 6px; color: #f0a04b; }
+  .theme-switch .sw-ico svg { width: 12px; height: 12px; }
+  html[data-theme="light"] .theme-switch .sw-ball { transform: translateX(22px); }
+  /* 头像 */
+  .profile { flex: none; display: grid; place-items: center; }
+  .avatar {
+    width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--acc), var(--acc-2)); color: #0b0a12;
+    font-weight: 800; font-size: 13px; transition: .18s;
+  }
+  .profile:hover .avatar { filter: brightness(1.12); }
+  .gnav-list, .brand, .gnav-sep { display: none; }
+  @media (max-width: 620px) { .api-badge, .nav-link { display: none; } }
 
   /* ============ 第二层：页面工具栏 ============ */
   .toolbar {
@@ -306,22 +332,16 @@ header('Cache-Control: no-cache, must-revalidate');
     .sb-scrim { display: block; position: fixed; inset: 0; z-index: 44; background: rgba(0,0,0,.55); opacity: 0; pointer-events: none; transition: opacity .26s; }
     .sb-scrim.on { opacity: 1; pointer-events: auto; }
     .menu-btn { display: grid; }
-    .gnav-list a span { display: none; }
-    .gnav-list a { padding: 0 9px; }
-    .gnav-sep { margin: 0 2px; }
+    .nav-search { max-width: none; }
   }
   @media (max-width: 620px) {
     .toolbar { gap: 8px; }
     .tb-title { width: 100%; flex-direction: row; align-items: baseline; gap: 8px; }
     .tb-tools { margin-left: 0; width: 100%; justify-content: space-between; flex-wrap: wrap; }
-    .tb-search input { width: 80px; }
-    .tb-search input:focus { width: 130px; }
     .filter-label { display: none; }
-    .gnav-list a[href="./api.html"] { display: none; }
   }
-  @media (max-width: 430px) {
-    .gnav-list a[title="API 示例与首页"] { display: none; }
-  }
+  /* 搜索已上移到顶栏，工具栏不再重复显示（元素保留供 JS 同步） */
+  .tb-search { display: none; }
 
   .tile {
     position: relative; overflow: hidden; border-radius: 12px;
@@ -1014,30 +1034,34 @@ header('Cache-Control: no-cache, must-revalidate');
 </aside>
 <div class="sb-tip" id="sbTip" aria-hidden="true"></div>
 
-<!-- ============ 第一层：全局导航 ============ -->
+<!-- ============ 第一层：全局导航（API 风格顶栏） ============ -->
 <header class="topbar">
-  <button class="menu-btn" id="menuBtn" aria-label="打开菜单">
+  <button class="menu-btn" id="menuBtn" aria-label="开关侧栏">
     <svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
   </button>
-  <div class="brand"><span class="dot"></span>Wallpaper</div>
+  <a class="nav-link" href="./" title="返回 API 首页">← 返回首页</a>
+
+  <form class="nav-search" id="navSearchForm" autocomplete="off" role="search">
+    <div class="nav-search-input">
+      <input type="search" id="navSearch" placeholder="搜索当前壁纸…" aria-label="搜索壁纸">
+      <button type="submit" title="搜索" aria-label="搜索">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
+      </button>
+    </div>
+  </form>
 
   <div class="spacer"></div>
 
-  <nav class="gnav-list" aria-label="全局导航">
-    <a class="current" href="wall.php#wall" title="壁纸图库">
-      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 15l5-5 4 4 3-3 6 6"/></svg><span>壁纸图库</span>
-    </a>
-    <a href="./api.html" title="API 文档">
-      <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><span>API 文档</span>
-    </a>
-    <a href="./" title="API 示例与首页">
-      <svg viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg><span>API 示例</span>
-    </a>
-    <span class="gnav-sep"></span>
-    <button class="theme-toggle" id="themeToggle" title="切换主题" aria-label="切换主题">
-      <svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
-    </button>
-  </nav>
+  <a class="nav-link" href="./api.html" title="API 文档" style="display:inline-flex;align-items:center;gap:5px">
+    <svg viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><span>API 文档</span>
+  </a>
+  <span class="api-badge" id="apiBadge">● 图库在线</span>
+  <button class="theme-switch" id="themeToggle" title="切换深浅色" aria-label="切换主题">
+    <span class="sw-ico sw-sun"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span>
+    <span class="sw-ico sw-moon"><svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></span>
+    <span class="sw-ball"></span>
+  </button>
+  <a href="./" class="profile" title="回到首页"><span class="avatar">W</span></a>
 </header>
 
 <!-- ============ 第二层：页面工具栏 ============ -->
@@ -2693,7 +2717,11 @@ function openDrawer(open) {
   document.documentElement.classList.toggle('sb-drawer-open', open);
   $('sbScrim').classList.toggle('on', open);
 }
-$('menuBtn').addEventListener('click', () => openDrawer(true));
+// ☰：移动端开抽屉；桌面端折叠/展开侧栏（API 风格顶栏菜单键）
+$('menuBtn').addEventListener('click', () => {
+  if (window.innerWidth <= 860) openDrawer(true);
+  else setSidebar(!collapsed());
+});
 $('sbScrim').addEventListener('click', () => openDrawer(false));
 
 // ============================================================
@@ -2741,9 +2769,9 @@ $('sortSeg').addEventListener('click', (e) => {
   toast('排序：' + b.textContent);
 });
 
-// 搜索当前已加载壁纸（客户端过滤，不触发网络）
-$('wallSearch').addEventListener('input', (e) => {
-  const q = e.target.value.trim().toLowerCase();
+// 搜索当前已加载壁纸（客户端过滤，不触发网络）—— 顶栏与工具栏两个入口共享
+function applyWallSearch(q) {
+  q = (q || '').trim().toLowerCase();
   let shown = 0;
   grid.querySelectorAll('.tile:not(.skel)').forEach(tile => {
     const hit = !q || tile.dataset.name.includes(q) || tile.dataset.album.includes(q);
@@ -2756,21 +2784,29 @@ $('wallSearch').addEventListener('input', (e) => {
   } else {
     endFeed();
   }
+}
+$('wallSearch').addEventListener('input', (e) => {
+  applyWallSearch(e.target.value);
+  $('navSearch').value = e.target.value;   // 两入口同步
+});
+$('navSearch').addEventListener('input', (e) => {
+  applyWallSearch(e.target.value);
+  $('wallSearch').value = e.target.value;
+});
+$('navSearchForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  $('navSearch').blur();
+  if (S.mode !== 'wall') switchMode('wall');
 });
 
-// 主题切换（与首页共享 localStorage）
+// 主题切换（与首页共享 localStorage）—— 拨动开关外观由 CSS 的 html[data-theme] 驱动
 (function initTheme() {
   const btn = $('themeToggle');
-  const setIcon = (dark) => { btn.innerHTML = dark
-    ? '<svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>'
-    : '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
-  };
   btn.addEventListener('click', () => {
     const dark = document.documentElement.getAttribute('data-theme') !== 'light';
     const next = dark ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', next);
     try { localStorage.setItem('wp-theme-v1', next); } catch (e) {}
-    setIcon(next === 'dark');
   });
 })();
 
@@ -2791,9 +2827,6 @@ function syncURL() {
   let theme = 'dark';
   try { theme = localStorage.getItem('wp-theme-v1') || 'dark'; } catch (e) {}
   document.documentElement.setAttribute('data-theme', theme === 'light' ? 'light' : 'dark');
-  $('themeToggle').innerHTML = theme === 'light'
-    ? '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>'
-    : '<svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
 
   // 侧边栏折叠状态（持久化）
   let sbCollapsed = false;
