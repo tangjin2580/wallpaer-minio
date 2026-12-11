@@ -41,6 +41,7 @@ header('Cache-Control: no-cache, must-revalidate');
     --acc-2: #c084fc;
     --radius: 14px;
     --shadow: 0 18px 50px rgba(0, 0, 0, .55);
+    --gnav-space: 78px;   /* 左侧 gooey 导航占位，内容整体右移 */
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; }
@@ -50,6 +51,68 @@ header('Cache-Control: no-cache, must-revalidate');
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
     -webkit-font-smoothing: antialiased;
     overscroll-behavior-y: none;
+    padding-left: var(--gnav-space);
+  }
+
+  /* ---------------- 左侧 gooey 导航（CodePen onediv/WNOdMWw） ----------------
+     竖向图标栏；hover 时彩色胶囊滑到目标并用 gooey 挤压动画过渡，
+     标签气泡由 JS 定位在导航外，避免被滚动容器裁切。 */
+  .gnav {
+    position: fixed; z-index: 45; left: 10px; top: 12px; bottom: 12px;
+    width: 58px; padding: 10px 0; border-radius: 18px;
+    background: var(--panel); border: 1px solid var(--line);
+    box-shadow: 0 12px 40px rgba(0,0,0,.4);
+    backdrop-filter: blur(14px) saturate(1.3);
+    -webkit-backdrop-filter: blur(14px) saturate(1.3);
+    display: flex; flex-direction: column;
+  }
+  .gnav__scroll {
+    position: relative; flex: 1; min-height: 0;
+    overflow-y: auto; overflow-x: hidden; scrollbar-width: none;
+  }
+  .gnav__scroll::-webkit-scrollbar { display: none; }
+  .gnav__blob {
+    position: absolute; left: 9px; width: 40px; height: 40px; border-radius: 13px;
+    background: linear-gradient(135deg, var(--acc), var(--acc-2));
+    box-shadow: 0 6px 18px rgba(122,162,255,.35);
+    opacity: 0; z-index: 0; pointer-events: none;
+    transition: top .25s cubic-bezier(1,.2,.1,1.2), opacity .2s ease;
+  }
+  .gnav__blob.on { opacity: .92; }
+  .gnav__blob.go { animation: gnavGooey .25s ease; }
+  @keyframes gnavGooey { 0% { transform: scale(1,1); } 50% { transform: scale(.5,1.5); } 100% { transform: scale(1,1); } }
+  .gnav__group { position: relative; z-index: 1; padding: 2px 9px 8px; }
+  .gnav__group + .gnav__group { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 4px; }
+  .gnav__cap {
+    display: block; text-align: center; font-size: 10px; letter-spacing: .5px;
+    color: var(--muted); opacity: .8; margin: 2px 0 8px; pointer-events: none;
+  }
+  .gnav__item {
+    position: relative; display: flex; align-items: center; justify-content: center;
+    width: 40px; height: 40px; margin: 0 auto 6px; border-radius: 13px;
+    color: var(--muted); transition: color .25s ease, background .2s ease;
+  }
+  .gnav__item svg {
+    width: 19px; height: 19px; fill: none; stroke: currentColor;
+    stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; pointer-events: none;
+  }
+  .gnav__item:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+  .gnav__item[aria-selected="true"] { color: #fff; }
+  @media (hover: hover) { .gnav__item:hover { color: #fff; } }
+  .gnav__tip {
+    position: fixed; z-index: 46; left: 0; top: 0;
+    padding: 8px 13px; border-radius: 12px; background: var(--panel);
+    color: var(--acc); border: 1px solid var(--line-2); box-shadow: var(--shadow);
+    white-space: nowrap; font-size: 12.5px; font-weight: 600;
+    opacity: 0; pointer-events: none; transform: translateX(-8px);
+    transition: opacity .2s ease, transform .2s ease;
+  }
+  .gnav__tip.on { opacity: 1; transform: translateX(0); }
+  .gnav__tip .n { opacity: .6; margin-left: 6px; font-size: 11px; }
+  @media (max-width: 900px) { :root { --gnav-space: 64px; } .gnav { left: 6px; width: 50px; } .gnav__item, .gnav__blob { width: 36px; } .gnav__blob { left: 7px; } }
+  @media (prefers-reduced-motion: reduce) {
+    .gnav__blob, .gnav__tip { transition: none; }
+    .gnav__blob.go { animation: none; }
   }
   /* 背景上的一层极淡光晕，避免纯黑死板 */
   body::before {
@@ -82,19 +145,6 @@ header('Cache-Control: no-cache, must-revalidate');
   .brand small { font-weight: 500; color: var(--muted); font-size: 12.5px; margin-left: 2px; }
   .spacer { flex: 1; }
 
-  /* 模式切换（滑块指示） */
-  .modes { position: relative; display: flex; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255,255,255,.03); }
-  .modes .slider {
-    position: absolute; top: 3px; left: 3px; height: calc(100% - 6px);
-    border-radius: 999px; background: rgba(255,255,255,.15);
-    border: 1px solid var(--line-2);
-    transition: transform .32s cubic-bezier(.4,0,.2,1), width .32s cubic-bezier(.4,0,.2,1);
-  }
-  .modes button {
-    position: relative; z-index: 1; padding: 7px 16px; font-size: 13.5px; font-weight: 600;
-    color: var(--muted); border-radius: 999px; transition: color .25s; white-space: nowrap;
-  }
-  .modes button[aria-selected="true"] { color: var(--txt); }
   .back { font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; transition: .2s; }
   .back:hover { color: var(--txt); border-color: var(--line-2); background: rgba(255,255,255,.05); }
 
@@ -108,21 +158,6 @@ header('Cache-Control: no-cache, must-revalidate');
     -webkit-backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--line);
   }
-  .chips {
-    display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none;
-    flex: 1 1 240px; min-width: 0;
-    /* 右侧渐隐，暗示还能横向滚动，避免被裁一半的标签看起来像 bug */
-    mask-image: linear-gradient(90deg, #000 calc(100% - 26px), transparent 100%);
-    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 26px), transparent 100%);
-  }
-  .chips::-webkit-scrollbar { display: none; }
-  .chip {
-    flex: none; padding: 6px 13px; font-size: 12.5px; border-radius: 999px;
-    border: 1px solid var(--line); color: var(--muted); white-space: nowrap; transition: .18s;
-  }
-  .chip:hover { color: var(--txt); border-color: var(--line-2); }
-  .chip.on { color: #0a0c10; background: var(--txt); border-color: var(--txt); font-weight: 600; }
-  .chip .n { opacity: .55; margin-left: 5px; font-size: 11.5px; }
   .seg { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255,255,255,.03); flex: none; }
   .seg button { padding: 5px 11px; font-size: 12.5px; color: var(--muted); border-radius: 999px; transition: .18s; }
   .seg button.on { background: rgba(255,255,255,.12); color: var(--txt); }
@@ -230,7 +265,7 @@ header('Cache-Control: no-cache, must-revalidate');
   .empty h3 { color: var(--txt); font-size: 16px; margin-bottom: 8px; }
 
   /* ---------------- 翻页模式 ---------------- */
-  #flipView { position: fixed; inset: 0; z-index: 20; display: none; padding-top: 0; }
+  #flipView { position: fixed; inset: 0; left: var(--gnav-space); z-index: 20; display: none; padding-top: 0; }
   #flipView.on { display: block; }
   .stage {
     /* top/bottom 由 JS 按顶栏 + 筛选条 + 底部信息条的实际高度算出，保证图片不被遮挡 */
@@ -358,16 +393,29 @@ header('Cache-Control: no-cache, must-revalidate');
   /* ---------------- 视差轮播（Parallax Carousel，作用域 mza-） ----------------
      From CodePen TheMOZZARELLA/QwyQGaG — 3D 层叠卡片 + 背景视差 + 鼠标倾斜。
      配色映射到本站变量，仅保留纯展示层；数据由 wall.php 的 S.items 提供。 */
-  #carouselView { display: none; position: fixed; inset: 0; z-index: 20; background: var(--bg); }
+  #carouselView { display: none; position: fixed; inset: 0; left: var(--gnav-space); z-index: 20; background: var(--bg); overflow: hidden; }
   #carouselView.on { display: block; animation: cardsIn .45s cubic-bezier(.2,.7,.3,1); }
+  /* 当前壁纸虚化作背景：换张时交叉淡入，不用 backdrop-filter，避免大面积重绘 */
+  .mzaBackdrop {
+    position: absolute; inset: -80px; z-index: 0; pointer-events: none;
+    background-size: cover; background-position: center;
+    filter: blur(58px) saturate(1.25) brightness(.46);
+    transform: translate3d(var(--mzaBgX,0px), var(--mzaBgY,0px), 0) scale(1.12);
+    opacity: 0; transition: opacity .8s ease;
+  }
+  .mzaBackdrop.on { opacity: .9; }
+  .mzaBackdrop::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(8,9,12,.3), rgba(8,9,12,.62));
+  }
   :root {
     --mzaC-fg: var(--txt);
     --mzaC-accent: #9ef7d2;
     --mzaC-accent2: var(--acc);
     --mzaC-glass: rgba(255,255,255,.06);
-    --mzaC-slideW: min(880px, 90vw);
+    --mzaC-slideW: min(88%, 880px);   /* 容器百分比：自动扣掉左侧导航占位 */
     --mzaPagH: 64px;
-    --mzaCardH: clamp(340px, 62vh, 620px);
+    --mzaCardH: clamp(300px, 60vh, 600px);
     --mza-top: 125px;   /* 顶栏+筛选条占位，JS 按实际高度覆盖，避免遮住卡片标题 */
   }
   .mzaCarousel {
@@ -470,13 +518,30 @@ header('Cache-Control: no-cache, must-revalidate');
     z-index: 21; display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;
   }
   .mza-hint { font-size: 12px; color: var(--muted); }
-  @media (max-width: 1000px) { :root { --mzaC-slideW: min(92vw,620px); } .mzaCard-head { inset:16px auto auto 16px; } }
+  @media (max-width: 1000px) { :root { --mzaC-slideW: min(92%,620px); } .mzaCard-head { inset:16px auto auto 16px; } }
   @media (max-width: 768px) {
-    :root { --mzaC-slideW: min(94vw,560px); }
-    .mzaCard-head, .mzaCard-meta { max-width: 62%; }
+    :root { --mzaC-slideW: min(95%,560px); }
+    .mzaCard-head, .mzaCard-meta { max-width: 66%; }
+    .mzaCard-title { font-size: clamp(18px, 4.6vw, 26px); }
+    .mzaCard-head { inset: 14px auto auto 14px; }
+    .mzaCard-meta { inset: auto 14px 16px 14px; }
+    .mzaBtn { padding: 10px 14px; font-size: 13px; }
+    .mzaCarousel-prev, .mzaCarousel-next { width: 38px; height: 38px; }
   }
-  @media (max-width: 560px) { :root { --mzaC-slideW: min(96vw,520px); } .mza-hint { display:none; } }
-  @media (max-height: 400px) { .mzaCard-kicker { display:none; } }
+  @media (max-width: 560px) {
+    :root { --mzaC-slideW: min(97%,520px); --mzaPagH: 52px; }
+    .mza-hint { display:none; }
+    .mzaCard-head, .mzaCard-meta { max-width: 74%; }
+    .mzaBtn { padding: 9px 12px; font-size: 12px; }
+    .mzaCarousel-pagination { bottom: max(50px, calc(env(safe-area-inset-bottom) + 40px)); }
+  }
+  @media (max-height: 560px) {
+    :root { --mzaCardH: clamp(220px, 66vh, 420px); }
+    .mzaCard-kicker { display:none; }
+    .mzaCard-head { top: 10px; }
+    .mzaCard-meta { bottom: 10px; }
+  }
+  @media (max-height: 400px) { .mzaCard-head { display:none; } }
   @media (prefers-reduced-motion: reduce) {
     .mzaCard::before, .mzaPar-1, .mzaPar-2 { transition: none; }
   }
@@ -734,24 +799,44 @@ header('Cache-Control: no-cache, must-revalidate');
   <span class="wpload-txt">正在打开图库…</span>
 </div>
 
+<!-- 左侧 gooey 导航：浏览模式 + 分类图库（CodePen onediv/WNOdMWw） -->
+<nav class="gnav" id="gnav" aria-label="浏览模式与分类图库">
+  <div class="gnav__scroll" id="gnavScroll">
+    <div class="gnav__blob" id="gnavBlob" aria-hidden="true"></div>
+    <div class="gnav__group" id="modes" role="tablist" aria-label="浏览模式">
+      <span class="gnav__cap">浏览</span>
+      <button class="gnav__item" role="tab" data-mode="wall" aria-selected="true" data-label="壁纸墙" title="壁纸墙">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+      </button>
+      <button class="gnav__item" role="tab" data-mode="flip" aria-selected="false" data-label="翻页" title="翻页">
+        <svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+      </button>
+      <button class="gnav__item" role="tab" data-mode="cards" aria-selected="false" data-label="手风琴" title="手风琴">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18"/></svg>
+      </button>
+      <button class="gnav__item" role="tab" data-mode="carousel" aria-selected="false" data-label="视差轮播" title="视差轮播">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+      </button>
+    </div>
+    <div class="gnav__group" id="albumChips" aria-label="分类图库">
+      <span class="gnav__cap">图库</span>
+      <button class="gnav__item" data-album="" aria-selected="true" data-label="全部图库" title="全部图库">
+        <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22v-8h6v8"/></svg>
+      </button>
+    </div>
+  </div>
+</nav>
+<div class="gnav__tip" id="gnavTip" aria-hidden="true"></div>
+
 <header class="topbar">
   <div class="brand"><span class="dot"></span>壁纸图库<small>· 全库浏览</small></div>
 
   <div class="spacer"></div>
 
-  <div class="modes" id="modes" role="tablist" aria-label="浏览模式">
-    <span class="slider" id="modeSlider"></span>
-    <button role="tab" data-mode="wall" aria-selected="true">🖼<span class="mlbl">&nbsp;壁纸墙</span></button>
-    <button role="tab" data-mode="flip" aria-selected="false">📖<span class="mlbl">&nbsp;翻页</span></button>
-    <button role="tab" data-mode="cards" aria-selected="false">🎴<span class="mlbl">&nbsp;手风琴</span></button>
-    <button role="tab" data-mode="carousel" aria-selected="false">🎞<span class="mlbl">&nbsp;视差轮播</span></button>
-  </div>
-
   <a class="back" href="./" title="返回 API 首页">←<span>&nbsp;API 首页</span></a>
 </header>
 
 <div class="filters">
-  <div class="chips" id="albumChips"><span class="chip on" data-album="">全部</span></div>
   <div class="seg" id="orientSeg">
     <button data-o="" class="on">全部</button>
     <button data-o="landscape">横屏</button>
@@ -809,6 +894,7 @@ header('Cache-Control: no-cache, must-revalidate');
 
 <!-- 视差轮播 -->
 <section id="carouselView" aria-label="视差轮播浏览" aria-roledescription="carousel">
+  <div class="mzaBackdrop" id="mzaBackdrop" aria-hidden="true"></div>
   <div class="mzaCarousel" id="mzaCarousel">
     <div class="mzaCarousel-viewport" tabindex="0">
       <div class="mzaCarousel-track" id="mzaTrack"></div>
@@ -995,14 +1081,21 @@ async function loadAlbums() {
     albums.forEach(a => { S.albumNames[a.id] = a.name; });
 
     const box = $('albumChips');
-    box.querySelectorAll('.chip:not([data-album=""])').forEach(el => el.remove());
+    box.querySelectorAll('.gnav__item[data-album]:not([data-album=""])').forEach(el => el.remove());
+    const folderSvg = '<svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>';
     albums.forEach(a => {
       const b = document.createElement('button');
-      b.className = 'chip' + (String(a.id) === String(S.album) ? ' on' : '');
+      b.className = 'gnav__item';
       b.dataset.album = a.id;
-      b.innerHTML = `${escapeHtml(a.name)}<span class="n">${a.count}</span>`;
+      b.dataset.label = a.name;
+      b.dataset.count = a.count;
+      b.title = a.name + '（' + a.count + '）';
+      b.setAttribute('aria-selected', String(String(a.id) === String(S.album)));
+      b.innerHTML = folderSvg;
       box.appendChild(b);
     });
+    // 相册异步加载后，胶囊可能需要重新定位到当前项
+    syncNav(false);
   } catch (e) {
     // 相册拉不到不影响浏览全库
   }
@@ -1926,7 +2019,21 @@ const Mza = (function () {
   const track = $('mzaTrack');
   const dotsBox = $('mzaDots');
   const prog = $('mzaProg');
+  const backdrop = $('mzaBackdrop');
   const isFF = typeof InstallTrigger !== 'undefined';
+  let paintedIndex = -1;
+  /** 把当前壁纸虚化后铺到轮播背景，换张时交叉淡入（图片解码后再切，避免闪白） */
+  function paintBackdrop(idx) {
+    if (!backdrop || idx === paintedIndex || !st.items[idx]) return;
+    paintedIndex = idx;
+    const url = st.items[idx].md || st.items[idx].thumb;
+    if (!url) return;
+    const img = new Image();
+    img.onload = () => { if (paintedIndex === idx) backdrop.style.backgroundImage = `url("${url}")`; };
+    img.src = url;
+    if (img.complete) img.onload();
+    backdrop.classList.add('on');
+  }
 
   const O = {
     gap: 28, peek: 0.15, rotateY: 34, zDepth: 150,
@@ -1962,8 +2069,11 @@ const Mza = (function () {
     if (top && root.style.getPropertyValue('--mza-top') !== top + 'px') {
       root.style.setProperty('--mza-top', top + 'px');
     }
-    const vr = viewport.getBoundingClientRect();
-    st.slideW = Math.min(880, vr.width * (1 - O.peek * 2));
+    // 用真实 slide 的布局宽度（不含 transform），它已由 CSS 变量 min(%,px) 解析，
+    // 自动跟随断点与左侧导航占位，避免 JS 写死 880 与 CSS 不一致。
+    const first = track.children[0];
+    const w = first ? first.offsetWidth : 0;
+    st.slideW = Math.max(200, Math.min(w || 880, viewport.clientWidth || 880));
   }
 
   function build() {
@@ -1982,10 +2092,13 @@ const Mza = (function () {
       const card = document.createElement('div');
       card.className = 'mzaCard';
       card.style.setProperty('--mzaCard-bg', `url("${it.md}")`);
+      // 标题用真实文件名（去扩展名），不再是「壁纸 1 / 壁纸 2」序号；分类+分辨率作副标题
+      const baseName = (it.name ? String(it.name).replace(/\.[a-z0-9]+$/i, '') : '') || albumOf(it) || '精选壁纸';
+      const albumTxt = albumOf(it);
+      const kicker = [albumTxt, (it.w && it.h ? it.w + ' × ' + it.h : '')].filter(Boolean).join(' · ') || '随机壁纸';
       card.innerHTML =
-        '<header class="mzaCard-head mzaPar-1"><h2 class="mzaCard-title">壁纸 ' +
-        (i + 1) + '</h2><p class="mzaCard-kicker">' +
-        (it.w && it.h ? it.w + ' × ' + it.h : '随机壁纸') + '</p></header>' +
+        '<header class="mzaCard-head mzaPar-1"><h2 class="mzaCard-title">' + escapeHtml(baseName) +
+        '</h2><p class="mzaCard-kicker">' + escapeHtml(kicker) + '</p></header>' +
         '<div class="mzaCard-meta mzaPar-2"><span class="mza-spacer"></span>' +
         '<button class="mzaBtn" data-act="set">设为壁纸</button>' +
         '<button class="mzaBtn ghost" data-act="dl">下载</button></div>';
@@ -2043,7 +2156,19 @@ const Mza = (function () {
       card.style.setProperty('--mzaParBgY', (tiltX * -0.52).toFixed(2) + 'px');
     }
     const active = mod(Math.round(st.pos), st.n);
-    st.dots.forEach((d, i) => d.setAttribute('aria-selected', i === active ? 'true' : 'false'));
+    // 小屏只显示当前点附近的窗口，避免 24 个圆点挤爆一行
+    const maxDots = viewport.clientWidth < 520 ? 9 : (viewport.clientWidth < 820 ? 15 : st.n);
+    let lo = 0, showAll = maxDots >= st.n;
+    if (!showAll) {
+      lo = active - Math.floor(maxDots / 2);
+      if (lo < 0) lo = 0;
+      if (lo + maxDots > st.n) lo = st.n - maxDots;
+    }
+    st.dots.forEach((d, i) => {
+      d.setAttribute('aria-selected', i === active ? 'true' : 'false');
+      d.style.display = (showAll || (i >= lo && i < lo + maxDots)) ? '' : 'none';
+    });
+    if (markActive) paintBackdrop(active);
   }
 
   function afterSnap(i) {
@@ -2106,8 +2231,14 @@ const Mza = (function () {
       render();
     } else {
       const r = viewport.getBoundingClientRect();
-      root.style.setProperty('--mzaTiltX', (((e.clientY - r.top) / r.height - .5) * -6).toFixed(3));
-      root.style.setProperty('--mzaTiltY', (((e.clientX - r.left) / r.width - .5) * 6).toFixed(3));
+      const ty = (((e.clientY - r.top) / r.height - .5) * -6).toFixed(3);
+      const tx = (((e.clientX - r.left) / r.width - .5) * 6).toFixed(3);
+      root.style.setProperty('--mzaTiltX', ty);
+      root.style.setProperty('--mzaTiltY', tx);
+      if (backdrop) {
+        backdrop.style.setProperty('--mzaBgX', (tx * -1.4).toFixed(2) + 'px');
+        backdrop.style.setProperty('--mzaBgY', (ty * -1.4).toFixed(2) + 'px');
+      }
     }
   });
   const dragEnd = e => {
@@ -2127,6 +2258,10 @@ const Mza = (function () {
     st.hovering = false;
     root.style.setProperty('--mzaTiltX', '0');
     root.style.setProperty('--mzaTiltY', '0');
+    if (backdrop) {
+      backdrop.style.setProperty('--mzaBgX', '0px');
+      backdrop.style.setProperty('--mzaBgY', '0px');
+    }
   });
   bp.forEach(b => {
     const mq = window.matchMedia(b.mq);
@@ -2163,20 +2298,58 @@ window.Mza = Mza;
 // ============================================================
 // 模式切换
 // ============================================================
-function moveSlider() {
-  const el = $('modes').querySelector('button[aria-selected="true"]');
-  const slider = $('modeSlider');
-  if (!el) return;
-  slider.style.width = el.offsetWidth + 'px';
-  slider.style.transform = `translateX(${el.offsetLeft - 3}px)`;
+/** gooey 导航：把高亮胶囊滑到指定图标（相对滚动容器定位） */
+function moveNavBlob(el, squish) {
+  const blob = $('gnavBlob');
+  if (!el || !blob) return;
+  const scroll = $('gnavScroll');
+  // offsetTop 是相对 .gnav__group 的，累加到滚动容器坐标系
+  let y = el.offsetTop;
+  let p = el.offsetParent;
+  while (p && p !== scroll) { y += p.offsetTop; p = p.offsetParent; }
+  blob.style.top = y + 'px';
+  blob.classList.add('on');
+  if (squish) {
+    blob.classList.remove('go'); void blob.offsetWidth; blob.classList.add('go');
+  }
 }
+
+/** 当前选中的导航项（模式或相册），用于胶囊归位 */
+let navCurrent = null;
+function activeNavItem() {
+  return navCurrent || $('gnav').querySelector('.gnav__item[aria-selected="true"]');
+}
+
+/** gooey 标签气泡：跟随指针/焦点显示在图标右侧 */
+let tipHideTimer = 0;
+function showNavTip(el) {
+  const tip = $('gnavTip');
+  if (!el || !tip) return;
+  clearTimeout(tipHideTimer);
+  tip.innerHTML = escapeHtml(el.dataset.label || '') + (el.dataset.count ? `<span class="n">${el.dataset.count}</span>` : '');
+  const r = el.getBoundingClientRect();
+  tip.style.left = (r.right + 14) + 'px';
+  tip.style.top = (r.top + r.height / 2 - 18) + 'px';
+  tip.classList.add('on');
+}
+function hideNavTip() {
+  const tip = $('gnavTip');
+  if (tip) tip.classList.remove('on');
+}
+
+function syncNav(squish) {
+  $('modes').querySelectorAll('button').forEach(b => {
+    b.setAttribute('aria-selected', String(b.dataset.mode === S.mode));
+  });
+  navCurrent = $('modes').querySelector('button[data-mode="' + S.mode + '"]');
+  moveNavBlob(navCurrent, squish);
+}
+
+function moveSlider() { syncNav(false); }
 
 function switchMode(mode, silent) {
   S.mode = mode;
-  $('modes').querySelectorAll('button').forEach(b => {
-    b.setAttribute('aria-selected', String(b.dataset.mode === mode));
-  });
-  moveSlider();
+  syncNav(!!silent === false);
 
   $('wallView').style.display = mode === 'wall' ? '' : 'none';
   $('flipView').classList.toggle('on', mode === 'flip');
@@ -2223,14 +2396,42 @@ $('modes').addEventListener('click', (e) => {
   switchMode(b.dataset.mode);
 });
 
+// gooey 交互：hover / focus 时胶囊挤压跟随，并显示右侧标签气泡；离开归位到当前选中项
+(function initNavGooey() {
+  const nav = $('gnav');
+  const items = nav.querySelectorAll('.gnav__item');
+  items.forEach(el => {
+    const enter = () => { moveNavBlob(el, true); showNavTip(el); };
+    el.addEventListener('mouseenter', enter);
+    el.addEventListener('focus', enter);
+    el.addEventListener('mouseleave', hideNavTip);
+    el.addEventListener('blur', hideNavTip);
+  });
+  nav.addEventListener('mouseleave', () => { hideNavTip(); moveNavBlob(activeNavItem(), true); });
+  // 相册异步插入的项也要接上交互
+  new MutationObserver(muts => {
+    muts.forEach(m => m.addedNodes.forEach(n => {
+      if (n.nodeType !== 1 || !n.classList.contains('gnav__item')) return;
+      n.addEventListener('mouseenter', () => { moveNavBlob(n, true); showNavTip(n); });
+      n.addEventListener('focus', () => { moveNavBlob(n, true); showNavTip(n); });
+      n.addEventListener('mouseleave', hideNavTip);
+      n.addEventListener('blur', hideNavTip);
+    }));
+  }).observe($('albumChips'), { childList: true });
+})();
+
 // ============================================================
 // 筛选交互
 // ============================================================
 $('albumChips').addEventListener('click', (e) => {
-  const c = e.target.closest('.chip');
+  const c = e.target.closest('.gnav__item[data-album]');
   if (!c) return;
   S.album = c.dataset.album || '';
-  $('albumChips').querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === c));
+  $('albumChips').querySelectorAll('.gnav__item[data-album]').forEach(x => {
+    x.setAttribute('aria-selected', String(x === c));
+  });
+  navCurrent = c;
+  moveNavBlob(c, true);
   FLIP.i = 0;
   syncURL();
   reload();
