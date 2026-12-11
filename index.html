@@ -2596,6 +2596,7 @@ const $ = (id) => document.getElementById(id);
     const QUIET = 520;     // 两次翻页的最短间隔：一次手势只翻一页
     const TOUCH_MIN = 70;  // 手指位移不够就别补页
     let timer = 0, busy = false, lastUser = 0, gap = 0, raf = 0, sbSaved = null;
+    let lastGlideEnd = 0;              // 上次整页翻页结束时刻，用来抑制紧随其后的 snap
     let lastSy = window.scrollY, dir = 1;
     let acc = 0, lastWheelAt = 0, fired = false;
     let touchFrom = 0, touchMoved = 0;
@@ -2657,7 +2658,11 @@ const $ = (id) => document.getElementById(id);
         window.scrollTo(0, from + dist * ease(p, k));
         if (p < 1) { raf = requestAnimationFrame(step); return; }
         window.scrollTo(0, to);       // 回弹曲线可能停在 1±ε，收尾对齐
+        // 回弹末段 scrollY 由大变小，会把 dir 污染成 -1；同步落点状态，
+        // 并记录结束时刻让紧随其后的 scroll→snap 跳过这一页。
+        lastSy = to; dir = dist >= 0 ? 1 : -1;
         stopGlide();
+        lastGlideEnd = performance.now();
         unlock();
       };
       raf = requestAnimationFrame(step);
@@ -2709,6 +2714,8 @@ const $ = (id) => document.getElementById(id);
       if (since < cd) { timer = setTimeout(snap, cd - since + 20); return; }
 
       if (busy || !SEC_TOP.length) return;
+      // 刚整页翻完：回弹尾帧还会发一次 scroll，别让它把页面补回上一页
+      if (performance.now() - lastGlideEnd < 260) return;
       if (document.documentElement.classList.contains('tune-lock')) return;
 
       // 手指只是轻轻碰了一下，别把整页补走
