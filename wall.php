@@ -219,20 +219,26 @@ header('Cache-Control: no-cache, must-revalidate');
     font-size: 11.5px; font-weight: 600; color: var(--acc-2);
     background: var(--sel); padding: 6px 12px; border-radius: 999px; white-space: nowrap;
   }
-  /* 主题拨动开关（API swith-lm 造型，深色紫配色） */
-  .theme-switch {
-    position: relative; flex: none; width: 46px; height: 24px; border-radius: 999px;
-    background: var(--hover); border: 1px solid var(--line); padding: 0; transition: .2s;
+  /* 主题开关：与首页同款 .tt-container SVG 动画开关 */
+  .topbar .tt { flex: none; }
+  .tt { position: relative; display: inline-block; width: 48px; line-height: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; vertical-align: middle; }
+  .tt-input { position: absolute; opacity: 0; width: 0; height: 0; }
+  .tt-svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .tt-container, .tt-patches, .tt-stars, .tt-button, .tt-sun, .tt-moon, .tt-cloud {
+    transition-property: all; transition-timing-function: cubic-bezier(.4, 0, .2, 1); transition-duration: .25s;
   }
-  .theme-switch .sw-ball {
-    position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%;
-    background: var(--acc); transition: transform .22s ease;
-  }
-  .theme-switch .sw-ico { position: absolute; top: 50%; transform: translateY(-50%); width: 12px; height: 12px; pointer-events: none; }
-  .theme-switch .sw-moon { right: 6px; color: #e6c27a; }
-  .theme-switch .sw-sun { left: 6px; color: #f0a04b; }
-  .theme-switch .sw-ico svg { width: 12px; height: 12px; }
-  html[data-theme="light"] .theme-switch .sw-ball { transform: translateX(22px); }
+  .tt-input:checked + .tt-svg .tt-container { fill: #4a4258; }
+  .tt-input:checked + .tt-svg .tt-button { transform: translate(28px, 2.333px); }
+  .tt-sun { opacity: 1; }
+  .tt-input:checked + .tt-svg .tt-sun { opacity: 0; }
+  .tt-moon { opacity: 0; }
+  .tt-input:checked + .tt-svg .tt-moon { opacity: 1; }
+  .tt-cloud { opacity: 1; }
+  .tt-input:checked + .tt-svg .tt-cloud { opacity: 0; }
+  .tt-stars { opacity: 0; }
+  .tt-input:checked + .tt-svg .tt-stars { opacity: 1; }
+  .tt-input:focus-visible + .tt-svg { outline: 2px solid var(--acc-2); outline-offset: 6px; border-radius: 999px; }
+  @media (max-width: 820px) { .tt { width: 40px; } }
   /* 头像 */
   .profile { flex: none; display: grid; place-items: center; }
   .avatar {
@@ -1144,12 +1150,6 @@ header('Cache-Control: no-cache, must-revalidate');
 
   <div class="spacer"></div>
 
-  <button class="theme-switch" id="themeToggle" title="切换深浅色" aria-label="切换主题">
-    <span class="sw-ico sw-sun"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span>
-    <span class="sw-ico sw-moon"><svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></span>
-    <span class="sw-ball"></span>
-  </button>
-
   <!-- 三页统一玻璃胶囊导航：置于右上角 -->
   <div class="lg-nav" id="lgNav">
     <div class="lg-blobs"><i class="lg-blob a"></i><i class="lg-blob b"></i><i class="lg-blob c"></i></div>
@@ -1167,6 +1167,54 @@ header('Cache-Control: no-cache, must-revalidate');
       </a>
     </div>
   </div>
+
+  <label class="tt" title="深色 / 浅色">
+    <input class="tt-input" type="checkbox" id="themeToggle" role="switch" aria-label="深色模式">
+    <svg class="tt-svg" viewBox="0 0 69.667 44" xmlns="http://www.w3.org/2000/svg">
+      <g transform="translate(3.5 3.5)">
+        <g transform="matrix(1, 0, 0, 1, -3.5, -3.5)">
+          <rect class="tt-container" fill="#d9d2c4" transform="translate(3.5 3.5)" rx="17.5" height="35" width="60.667"></rect>
+        </g>
+        <g class="tt-button" transform="translate(2.333 2.333)">
+          <g class="tt-sun">
+            <g transform="matrix(1, 0, 0, 1, -5.83, -5.83)">
+              <circle fill="#f0e3b8" transform="translate(5.83 5.83)" r="15.167" cy="15.167" cx="15.167"></circle>
+            </g>
+            <g transform="matrix(1, 0, 0, 1, -5.83, -5.83)">
+              <path fill="rgba(246,254,247,0.29)" transform="translate(9.33 9.33)" d="M11.667,0A11.667,11.667,0,1,1,0,11.667,11.667,11.667,0,0,1,11.667,0Z"></path>
+            </g>
+            <circle fill="#fbf1cf" transform="translate(8.167 8.167)" r="7" cy="7" cx="7"></circle>
+          </g>
+          <g class="tt-moon">
+            <g transform="matrix(1, 0, 0, 1, -31.5, -5.83)">
+              <circle fill="#cce6ee" transform="translate(31.5 5.83)" r="15.167" cy="15.167" cx="15.167"></circle>
+            </g>
+            <g class="tt-patches" fill="#a6cad0" transform="translate(-24.415 -1.009)">
+              <circle transform="translate(43.009 4.496)" r="2" cy="2" cx="2"></circle>
+              <circle transform="translate(39.366 17.952)" r="2" cy="2" cx="2"></circle>
+              <circle transform="translate(33.016 8.044)" r="1" cy="1" cx="1"></circle>
+              <circle transform="translate(51.081 18.888)" r="1" cy="1" cx="1"></circle>
+              <circle transform="translate(33.016 22.503)" r="1" cy="1" cx="1"></circle>
+              <circle transform="translate(50.081 10.53)" r="1.5" cy="1.5" cx="1.5"></circle>
+            </g>
+          </g>
+        </g>
+        <g transform="matrix(1, 0, 0, 1, -3.5, -3.5)">
+          <path class="tt-cloud" fill="#fff" transform="translate(-3466.47 -160.94)" d="M3512.81,173.815a4.463,4.463,0,0,1,2.243.62.95.95,0,0,1,.72-1.281,4.852,4.852,0,0,1,2.623.519c.034.02-.5-1.968.281-2.716a2.117,2.117,0,0,1,2.829-.274,1.821,1.821,0,0,1,.854,1.858c.063.037,2.594-.049,3.285,1.273s-.865,2.544-.807,2.626a12.192,12.192,0,0,1,2.278.892c.553.448,1.106,1.992-1.62,2.927a7.742,7.742,0,0,1-3.762-.3c-1.28-.49-1.181-2.65-1.137-2.624s-1.417,2.2-2.623,2.2a4.172,4.172,0,0,1-2.394-1.206,3.825,3.825,0,0,1-2.771.774c-3.429-.46-2.333-3.267-2.2-3.55A3.721,3.721,0,0,1,3512.81,173.815Z"></path>
+        </g>
+        <g class="tt-stars" fill="#def8ff" transform="translate(3.585 1.325)">
+          <path transform="matrix(-1, 0.017, -0.017, -1, 24.231, 3.055)" d="M.774,0,.566.559,0,.539.458.933.25,1.492l.485-.361.458.394L1.024.953,1.509.592.943.572Z"></path>
+          <path transform="matrix(-0.777, 0.629, -0.629, -0.777, 23.185, 12.358)" d="M1.341.529.836.472.736,0,.505.46,0,.4.4.729l-.231.46L.605.932l.4.326L.9.786Z"></path>
+          <path transform="matrix(0.438, 0.899, -0.899, 0.438, 23.177, 29.735)" d="M.015,1.065.475.9l.285.365L.766.772l.46-.164L.745.494.751,0,.481.407,0,.293.285.658Z"></path>
+          <path transform="translate(12.677 0.388) rotate(104)" d="M1.161,1.6,1.059,1,1.574.722.962.607.86,0,.613.572,0,.457.446.881.2,1.454l.516-.274Z"></path>
+          <path transform="matrix(-0.07, 0.998, -0.998, -0.07, 11.066, 15.457)" d="M.873,1.648l.114-.62L1.579.945,1.03.62,1.144,0,.706.464.157.139.438.7,0,1.167l.592-.083Z"></path>
+          <path transform="translate(8.326 28.061) rotate(11)" d="M.593,0,.638.724,0,.982l.7.211.045.724.36-.64.7.211L1.342.935,1.7.294,1.063.552Z"></path>
+          <path transform="translate(5.012 5.962) rotate(172)" d="M.816,0,.5.455,0,.311.323.767l-.312.455.516-.215.323.456L.827.911,1.343.7.839.552Z"></path>
+          <path transform="translate(2.218 14.616) rotate(169)" d="M1.261,0,.774.571.114.3.487.967,0,1.538.728,1.32l.372.662.047-.749.728-.218L1.215.749Z"></path>
+        </g>
+      </g>
+    </svg>
+  </label>
 </header>
 
 <!-- ============ 第二层：页面工具栏 ============ -->
@@ -2904,14 +2952,20 @@ $('navSearchForm').addEventListener('submit', (e) => {
   if (S.mode !== 'wall') switchMode('wall');
 });
 
-// 主题切换（与首页共享 localStorage）—— 拨动开关外观由 CSS 的 html[data-theme] 驱动
+// 主题切换（与首页共享 localStorage + 同款 .tt 开关）—— checked=深色，CSS 动画由 .tt-input:checked 驱动
 (function initTheme() {
-  const btn = $('themeToggle');
-  btn.addEventListener('click', () => {
-    const dark = document.documentElement.getAttribute('data-theme') !== 'light';
-    const next = dark ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', next);
+  const box = $('themeToggle');
+  function apply(t) {
+    document.documentElement.setAttribute('data-theme', t);
+    if (box) box.checked = (t === 'dark');
+  }
+  // init() 在下方会把 data-theme 按存储值设好，这里先对齐勾选态
+  apply(document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark');
+  if (box) box.addEventListener('change', () => {
+    const next = box.checked ? 'dark' : 'light';
+    apply(next);
     try { localStorage.setItem('wp-theme-v1', next); } catch (e) {}
+    window.dispatchEvent(new Event('wp-theme-change'));
   });
 })();
 
@@ -2932,6 +2986,7 @@ function syncURL() {
   let theme = 'dark';
   try { theme = localStorage.getItem('wp-theme-v1') || 'dark'; } catch (e) {}
   document.documentElement.setAttribute('data-theme', theme === 'light' ? 'light' : 'dark');
+  const tb = $('themeToggle'); if (tb) tb.checked = (theme !== 'light');
 
   // 侧边栏折叠状态（持久化）
   let sbCollapsed = false;
