@@ -326,8 +326,8 @@
     transition: transform .35s cubic-bezier(.2,.7,.2,1), box-shadow .35s ease;
     transform-style: preserve-3d; will-change: transform;
   }
-  /* 交叉淡化：::before 承载「上一张」，主体背景是「当前张」。
-     换图时新图从 opacity:0 淡入，旧图一直在底层，全程无空白帧。 */
+  /* 上划换图：::before 承载「下一张」垫底，.tilt-face 是当前张。
+     换图时 face 整张从下往上划走，露出底下已就位的新图，全程无空白帧。 */
   .tilt-card::before {
     content: ''; position: absolute; inset: 0; border-radius: inherit;
     background-image: var(--prev-img, none); background-size: cover; background-position: center;
@@ -336,7 +336,9 @@
   .tilt-card .tilt-face {
     position: absolute; inset: 0; border-radius: inherit; z-index: 1;
     background-size: cover; background-position: center;
-    opacity: var(--face-o, 1); transition: opacity .62s cubic-bezier(.4,0,.2,1);
+    transform: translate3d(0, var(--face-y, 0), 0);
+    transition: transform .58s cubic-bezier(.76, 0, .24, 1);
+    will-change: transform;
   }
   .tilt-card::after {   /* 底部柔和压暗，让白字读得清（不用重黑投影） */
     content: ''; position: absolute; inset: 0; border-radius: inherit; z-index: 1;
@@ -397,7 +399,7 @@
     #s1 .hero-meta { margin-top: 1rem; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .tilt-card, .tilt-under { transition: none; }
+    .tilt-card, .tilt-card .tilt-face, .tilt-under { transition: none; }
   }
 
   /* ================= 壁纸探索区（第 2 屏 · 画廊陈列） =================
@@ -2253,31 +2255,49 @@ const $ = (id) => document.getElementById(id);
   const tiltAl   = $('tiltAlbum');
   let curItems = [];      // 当前抽到的壁纸，下载按钮取第一张
 
-  /* 主卡交叉淡化：旧图定格到 ::before 打底，新图在 face 层从透明淡入，
-     过渡完成后撤掉旧图。全程有底图，不再出现「清空→蹦出」的空白帧。 */
-  function crossfadeCard(url) {
+  /* 主卡上划换图：新图先垫到 ::before，当前 face 整张从下往上划走；
+     动画结束再把 face 换成新图并归位。全程有底图，不会闪空白帧。 */
+  function slideCard(url) {
     if (!card || card._url === url) return;
     card._url = url;
     const face = card.querySelector('.tilt-face') || card;
-    const commit = () => {
-      if (card._url !== url) return;
-      card.style.setProperty('--prev-img', face._shown ? `url("${face._shown}")` : 'none');
-      face.style.backgroundImage = `url("${url}")`;
-      face._shown = url;
-      // face 从 0 淡入；先临时关过渡把初值钉在 0，强制回流后再恢复过渡
+    clearTimeout(card._slideTimer);
+
+    // 若上一次动画被打断，先把 face 无动画归位，避免从半途继续滑
+    const reset = () => {
       face.style.transition = 'none';
-      face.style.setProperty('--face-o', '0');
+      face.style.setProperty('--face-y', '0');
       void face.offsetWidth;
       face.style.transition = '';
+    };
+
+    const commit = () => {
+      if (card._url !== url) return;
+      reset();
+      if (reduce || !face._shown) {          // 首张 / 减少动效：直接落图
+        face.style.backgroundImage = `url("${url}")`;
+        face._shown = url;
+        card.style.setProperty('--prev-img', 'none');
+        return;
+      }
+      card.style.setProperty('--prev-img', `url("${url}")`);  // 新图垫底
       requestAnimationFrame(() => requestAnimationFrame(() => {
-        if (card._url === url) face.style.setProperty('--face-o', '1');
+        if (card._url === url) face.style.setProperty('--face-y', '-100%');
       }));
-      clearTimeout(card._prevTimer);
-      card._prevTimer = setTimeout(() => card.style.setProperty('--prev-img', 'none'), 720);
+      card._slideTimer = setTimeout(() => {
+        if (card._url !== url) return;
+        face.style.transition = 'none';
+        face.style.backgroundImage = `url("${url}")`;
+        face._shown = url;
+        face.style.setProperty('--face-y', '0');
+        void face.offsetWidth;
+        face.style.transition = '';
+        card.style.setProperty('--prev-img', 'none');
+      }, 600);
     };
     const img = new Image();
     img.onload = commit; img.onerror = commit; img.src = url;
-    if (img.complete) commit();          // 缓存命中时兜底
+    if (img.complete) commit();
   }
 
   /* 预览层：本身带 opacity 过渡，沿用淡出→淡入即可 */
@@ -2298,7 +2318,7 @@ const $ = (id) => document.getElementById(id);
     if (!it) return;
     // 卡片用清晰版 md，背景用模糊的同源图 —— 两者指向同一张壁纸
     const url = it.md || it.thumb || it.full;
-    crossfadeCard(url);
+    slideCard(url);
     // 后方两张预览取同批的第 2、3 张，形成画廊纵深
     fadeUnder(under1, (curItems[1] && (curItems[1].md || curItems[1].thumb)) || url);
     fadeUnder(under2, (curItems[2] && (curItems[2].md || curItems[2].thumb)) || url);
