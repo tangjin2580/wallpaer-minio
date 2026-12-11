@@ -95,7 +95,6 @@ header('Cache-Control: no-cache, must-revalidate');
     display: grid; place-items: center; color: #0b0a12; font-weight: 800; font-size: 13px;
     background: linear-gradient(135deg, var(--acc), var(--acc-2));
   }
-  .sb-brand { font-size: 13.5px; font-weight: 700; letter-spacing: .2px; white-space: nowrap; }
   .sb-toggle {
     margin-left: auto; width: 26px; height: 26px; flex: none; border-radius: 7px;
     display: grid; place-items: center; color: var(--muted); font-size: 15px; transition: .18s;
@@ -143,7 +142,6 @@ header('Cache-Control: no-cache, must-revalidate');
   .sb-search input::placeholder { color: var(--muted); opacity: .7; }
   .sb-catlist { max-height: min(38vh, 330px); overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
   /* 收起态：隐藏文字/计数/分组操作，只留图标 */
-  html[data-sb="collapsed"] .sb-brand,
   html[data-sb="collapsed"] .sb-item .lbl,
   html[data-sb="collapsed"] .sb-item .n,
   html[data-sb="collapsed"] .sb-cap .cap-lbl,
@@ -326,7 +324,7 @@ header('Cache-Control: no-cache, must-revalidate');
     html[data-sb="collapsed"] .sb { width: 220px; }
     html.sb-drawer-open .sb { transform: translateX(0); box-shadow: 12px 0 50px rgba(0,0,0,.6); }
     /* 抽屉里始终按展开态显示文字 */
-    html[data-sb="collapsed"] .sb-brand, html[data-sb="collapsed"] .sb-item .lbl,
+    html[data-sb="collapsed"] .sb-item .lbl,
     html[data-sb="collapsed"] .sb-item .n, html[data-sb="collapsed"] .sb-cap .cap-lbl,
     html[data-sb="collapsed"] .sb-cap .cap-chev, html[data-sb="collapsed"] .sb-search { display: revert; }
     html[data-sb="collapsed"] .sb-head { padding: 0 15px; }
@@ -1073,7 +1071,6 @@ header('Cache-Control: no-cache, must-revalidate');
 <aside class="sb" id="gnav" aria-label="主导航">
   <div class="sb-head">
     <span class="sb-logo" aria-hidden="true">W</span>
-    <span class="sb-brand">Wallpaper</span>
     <button class="sb-toggle" id="sbToggle" title="收起侧边栏" aria-label="切换侧边栏">
       <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
     </button>
