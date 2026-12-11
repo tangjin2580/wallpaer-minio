@@ -49,7 +49,7 @@ header('Cache-Control: no-cache, must-revalidate');
     /* —— 布局尺寸 —— */
     --sb-w: 220px;             /* 侧边栏宽度（展开） */
     --gnav-space: var(--sb-w); /* 内容区左偏移，兼容翻页/轮播视图 */
-    --head-h: 62px;            /* 第一层全局导航 */
+    --head-h: 72px;            /* 第一层全局导航 */
     --tool-h: 54px;            /* 第二层页面工具栏 */
     --filter-h: 48px;          /* 第三层筛选条 */
   }
@@ -184,7 +184,7 @@ header('Cache-Control: no-cache, must-revalidate');
     position: sticky; top: 0; z-index: 40;
     height: var(--head-h);
     display: flex; align-items: center; gap: 18px;
-    padding: 0 clamp(14px, 3vw, 30px);
+    padding: 0 clamp(18px, 4.5vw, 64px);
     background: var(--nav-bg);
     backdrop-filter: blur(16px) saturate(1.2);
     -webkit-backdrop-filter: blur(16px) saturate(1.2);
@@ -1031,13 +1031,13 @@ header('Cache-Control: no-cache, must-revalidate');
     transition:transform .5s cubic-bezier(.34,1.3,.64,1), width .5s cubic-bezier(.34,1.3,.64,1), background .5s ease, box-shadow .5s ease;
     z-index:1; pointer-events:none; }
   .lg-btn { position:relative; display:flex; align-items:center; z-index:2;
-    height:36px; padding:0 14px; border:0; border-radius:99px; background:transparent;
-    font:inherit; font-size:.82rem; font-weight:500; color:var(--lg-ink);
+    height:40px; padding:0 17px; border:0; border-radius:99px; background:transparent;
+    font:inherit; font-size:.84rem; font-weight:500; color:var(--lg-ink);
     text-decoration:none; white-space:nowrap; cursor:pointer; -webkit-tap-highlight-color:transparent;
     transition:color .25s ease; }
   .lg-btn .lg-content { display:flex; align-items:center; gap:7px; pointer-events:none;
     transition:transform .2s cubic-bezier(.32,.72,0,1); }
-  .lg-btn .lg-content svg { width:16px; height:16px; }
+  .lg-btn .lg-content svg { width:17px; height:17px; }
   .lg-btn:active .lg-content { transform:scale(.9); }
   .lg-btn.on { color:var(--lg-ink-active); }
   .lg-btn:hover { text-decoration:none; color:var(--lg-ink-active); }

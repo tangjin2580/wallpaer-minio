@@ -808,7 +808,7 @@ if ($want_html) {
   *{box-sizing:border-box;}
   html,body{margin:0;min-height:100%;}
   body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;display:flex;flex-direction:column;transition:background .35s ease,color .35s ease;}
-  header{padding:12px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line);background:var(--paper);position:sticky;top:0;z-index:10;}
+  header{height:72px;padding:0 clamp(18px,4.5vw,64px);display:flex;align-items:center;gap:20px;flex-wrap:wrap;border-bottom:1px solid var(--line);background:var(--paper);position:sticky;top:0;z-index:10;}
   header h1{font-size:18px;margin:0;background:linear-gradient(90deg,var(--accent),var(--accent-2));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;white-space:nowrap;}
   .spacer{flex:1;}
   .toolbar{display:flex;gap:8px;flex-wrap:wrap;}
@@ -837,9 +837,9 @@ if ($want_html) {
   .lg-nav:hover .lg-glare{opacity:1;}
   .lg-items{position:relative;display:flex;align-items:center;gap:2px;z-index:3;}
   .lg-pill{position:absolute;top:0;left:0;height:100%;border-radius:99px;background:var(--lg-pill-bg);box-shadow:var(--lg-pill-shadow);transition:transform .5s cubic-bezier(.34,1.3,.64,1),width .5s cubic-bezier(.34,1.3,.64,1),background .5s ease,box-shadow .5s ease;z-index:1;pointer-events:none;}
-  .lg-btn{position:relative;display:flex;align-items:center;z-index:2;height:36px;padding:0 14px;border:0;border-radius:99px;background:transparent;font:inherit;font-size:.82rem;font-weight:500;color:var(--lg-ink);text-decoration:none;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:color .25s ease;}
+  .lg-btn{position:relative;display:flex;align-items:center;z-index:2;height:40px;padding:0 17px;border:0;border-radius:99px;background:transparent;font:inherit;font-size:.84rem;font-weight:500;color:var(--lg-ink);text-decoration:none;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:color .25s ease;}
   .lg-btn .lg-content{display:flex;align-items:center;gap:7px;pointer-events:none;transition:transform .2s cubic-bezier(.32,.72,0,1);}
-  .lg-btn .lg-content svg{width:16px;height:16px;}
+  .lg-btn .lg-content svg{width:17px;height:17px;}
   .lg-btn:active .lg-content{transform:scale(.9);}
   .lg-btn.on{color:var(--lg-ink-active);}
   .lg-btn:hover{text-decoration:none;color:var(--lg-ink-active);}
